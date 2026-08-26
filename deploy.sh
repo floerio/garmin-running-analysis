@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# deploy.sh — Build image on Mac, push to GHCR, deploy to VPS
+# deploy.sh — Build image on Mac, push to GitLab Registry, deploy to VPS
 # Usage: ./deploy.sh
 
 set -euo pipefail
 
-IMAGE="ghcr.io/floerio/ofl-running-analysis:latest"
+IMAGE="registry.iteragit.iteratec.de/ofl/garmin-running-analysis:latest"
 VPS="ht2"
-APP_DIR="~/apps/ofl-running-analysis"
+APP_DIR="~/apps/garmin-running-analysis"
 
 echo "[1/3] Building image..."
 docker build --platform linux/amd64 -t "$IMAGE" .
 
-echo "[2/3] Pushing to GitHub Container Registry..."
+echo "[2/3] Pushing to GitLab Container Registry..."
 docker push "$IMAGE"
 
 echo "[3/3] Deploying on VPS..."

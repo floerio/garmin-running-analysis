@@ -1,4 +1,4 @@
-# 🏃 OFL Running Analysis
+# 🏃 Garmin Running Analysis
 
 A personal AI-powered data assistant for Garmin running data. Ask questions in plain English — the app generates SQL, queries your data with DuckDB, writes a clear answer, and renders a chart automatically.
 
@@ -38,8 +38,8 @@ A personal AI-powered data assistant for Garmin running data. Ask questions in p
 **Prerequisites:** Python 3.9+, an OpenAI-compatible API key
 
 ```bash
-git clone https://github.com/floerio/ofl-running-analysis.git
-cd ofl-running-analysis
+git clone git@iteragit.iteratec.de:ofl/garmin-running-analysis.git
+cd garmin-running-analysis
 
 python3 -m venv .venv
 source .venv/bin/activate       # Windows: .venv\Scripts\activate
@@ -128,10 +128,10 @@ All LLM prompts are stored as Markdown files in `prompts/` and can be edited at 
 
 ## Deployment
 
-The app is containerized and deployed to a Hetzner VPS via GitHub Container Registry and Traefik.
+The app is containerized and deployed to a Hetzner VPS via GitLab Container Registry and Traefik.
 
 ```bash
-./deploy.sh   # build → push to GHCR → pull & restart on VPS
+./deploy.sh   # build → push to GitLab registry → pull & restart on VPS
 ```
 
 See [DEPLOYMENT.md](DEPLOYMENT.md) for the full setup guide.
@@ -141,7 +141,7 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for the full setup guide.
 ## Project Structure
 
 ```
-ofl-running-analysis/
+garmin-running-analysis/
 ├── app.py                # Streamlit web UI (main chat interface)
 ├── pages/
 │   └── config.py         # Configuration page (model + prompt editing)

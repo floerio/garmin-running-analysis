@@ -1,7 +1,7 @@
 # Implementation Plan: Missing Features from kn-query-assistant
 
 This document describes step-by-step implementation plans for each of the 12 features
-present in `kn-query-assistant` that are currently missing from `ofl-running-analysis`.
+present in `kn-query-assistant` that are currently missing from `garmin-running-analysis`.
 
 Features are ordered from least to most invasive — earlier features lay groundwork
 that later ones build on.

@@ -8,7 +8,7 @@ A Python CLI and Streamlit web tool that lets the user ask natural language ques
 ## File Structure
 
 ```
-ofl-running-analysis/
+garmin-running-analysis/
 ├── .env                  # API credentials and config (not committed)
 ├── .venv                 # Python virtual environment
 ├── requirements.txt      # Python dependencies
@@ -100,7 +100,7 @@ LLM_RESULT_ROW_LIMIT = 200                    # max rows passed to the LLM in pr
 ## Setup
 
 ```bash
-cd ofl-running-analysis
+cd garmin-running-analysis
 python3 -m venv .venv
 source .venv/bin/activate       # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
@@ -124,7 +124,7 @@ streamlit
 
 ### Streamlit web UI
 ```bash
-cd ofl-running-analysis
+cd garmin-running-analysis
 source .venv/bin/activate
 streamlit run app.py
 ```

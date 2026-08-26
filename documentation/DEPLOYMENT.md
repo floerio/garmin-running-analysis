@@ -16,9 +16,9 @@ it is not tied to any single app.
 |---|---|
 | Server | Hetzner VPS, SSH alias `ht2-cmd` (`46.224.167.17`) |
 | SSH user | `peter` |
-| App directory on server | `~/apps/ofl-running-analysis` |
+| App directory on server | `~/apps/garmin-running-analysis` |
 | Domain | `ofl-running.duckdns.org` (free DuckDNS subdomain → server IP) |
-| Container image | `ghcr.io/floerio/ofl-running-analysis:latest` |
+| Container image | `registry.iteragit.iteratec.de/ofl/garmin-running-analysis:latest` |
 | Reverse proxy | Traefik `latest`, container `traefik`, standalone stack at `~/traefik/` on `ht2-cmd` (owned by `peter`, dedicated to routing — no app bundled in) |
 | TLS | Automatic via Let's Encrypt (HTTP-01 challenge, handled by Traefik) |
 | Container runtime | Docker, orchestrated with `docker compose` (v2 plugin, v5.5.0, installed per-user at `~/.docker/cli-plugins/docker-compose` — no root needed) |
@@ -96,10 +96,10 @@ No changes to this Traefik config are needed to add new apps.
 labels:
   - "traefik.enable=true"
   - "traefik.docker.network=proxy"
-  - "traefik.http.routers.ofl-running-analysis.rule=Host(`${DOMAIN}`)"
-  - "traefik.http.routers.ofl-running-analysis.entrypoints=websecure"
-  - "traefik.http.routers.ofl-running-analysis.tls.certresolver=letsencrypt"
-  - "traefik.http.services.ofl-running-analysis.loadbalancer.server.port=8501"
+  - "traefik.http.routers.garmin-running-analysis.rule=Host(`${DOMAIN}`)"
+  - "traefik.http.routers.garmin-running-analysis.entrypoints=websecure"
+  - "traefik.http.routers.garmin-running-analysis.tls.certresolver=letsencrypt"
+  - "traefik.http.services.garmin-running-analysis.loadbalancer.server.port=8501"
 ```
 
 `${DOMAIN}` is read from the server's `.env` file.
@@ -112,7 +112,7 @@ labels:
   before granting access. This is essential because the app calls the LLM API with a real
   API key on every question — an unprotected public instance would allow anyone to rack up
   API costs.
-- **Secrets never committed to git**: `.env` lives only on the server (`~/apps/ofl-running-analysis/.env`,
+- **Secrets never committed to git**: `.env` lives only on the server (`~/apps/garmin-running-analysis/.env`,
   file mode `600`), separate from the local dev `.env`.
 - **HTTPS everywhere**: Traefik terminates TLS and redirects HTTP → HTTPS.
 
@@ -127,7 +127,7 @@ DOMAIN=ofl-running.duckdns.org
 
 To edit:
 ```bash
-ssh ht2-cmd "nano ~/apps/ofl-running-analysis/.env"
+ssh ht2-cmd "nano ~/apps/garmin-running-analysis/.env"
 ```
 
 > ⚠️ Make sure each variable is on its own line with no trailing spaces — malformed `.env` files
@@ -140,7 +140,7 @@ ssh ht2-cmd "nano ~/apps/ofl-running-analysis/.env"
 1. Confirmed SSH access as `peter@ht2-cmd` (Docker group member, no root needed).
 2. Registered `ofl-running.duckdns.org` on [duckdns.org](https://www.duckdns.org), pointed at `46.224.167.17`.
 3. Set up the dedicated Traefik instance at `~/traefik/` (see above) on the `proxy` network.
-4. Created `~/apps/ofl-running-analysis/` and the production `.env` directly on the server, `chmod 600`.
+4. Created `~/apps/garmin-running-analysis/` and the production `.env` directly on the server, `chmod 600`.
 5. Authenticated Docker to GHCR on both Mac and VPS (see below).
 6. Ran `./deploy.sh` for the first time to build, push, and start the container.
 7. Verified: `curl -I https://ofl-running.duckdns.org/` → `HTTP/2 200`, valid Let's Encrypt cert.
@@ -149,7 +149,7 @@ ssh ht2-cmd "nano ~/apps/ofl-running-analysis/.env"
 
 ## Day-to-Day Operations
 
-All commands run on the server (`ssh ht2-cmd`, then `cd ~/apps/ofl-running-analysis`):
+All commands run on the server (`ssh ht2-cmd`, then `cd ~/apps/garmin-running-analysis`):
 
 ```bash
 docker compose logs -f          # tail live logs
@@ -163,27 +163,26 @@ docker compose down             # stop and remove the container
 From your local machine, in the project directory:
 
 ```bash
-cd /Users/iteratec/Projects/ofl-running-analysis
+cd /Users/iteratec/Projects/garmin-running-analysis
 ./deploy.sh
 ```
 
 This single script:
 1. Builds the image locally on your Mac (`--platform linux/amd64` for VPS compatibility), using Docker's local layer cache for speed
-2. Pushes it to GitHub Container Registry (`ghcr.io/floerio/ofl-running-analysis:latest`)
+2. Pushes it to GitLab Container Registry (`registry.iteragit.iteratec.de/ofl/garmin-running-analysis:latest`)
 3. SSHes into the VPS, pulls the new image, and restarts the container
 
 The VPS does not need the source code or build tools — it only runs the pre-built image.
 
-> **GHCR authentication:** you need to authenticate Docker to GHCR once on your Mac:
+> **GitLab registry authentication:** you need to authenticate Docker once on your Mac:
 > ```bash
-> echo YOUR_GITHUB_PAT | docker login ghcr.io -u floerio --password-stdin
+> docker login registry.iteragit.iteratec.de
 > ```
-> Create a PAT at https://github.com/settings/tokens with `write:packages` scope.
 >
 > On the VPS, authenticate once too (read-only is enough):
 > ```bash
-> ssh ht2-cmd
-> echo YOUR_GITHUB_PAT | docker login ghcr.io -u floerio --password-stdin
+> ssh ht2
+> docker login registry.iteragit.iteratec.de
 > ```
 
 > **Note:** `docker buildx` is not available in this environment. The script uses the legacy
@@ -210,8 +209,8 @@ dataset is updated, it will be picked up automatically on the next `./deploy.sh`
 
 ```bash
 ssh ht2-cmd
-nano ~/apps/ofl-running-analysis/.env
-cd ~/apps/ofl-running-analysis && docker compose up -d   # recreates container with new env
+nano ~/apps/garmin-running-analysis/.env
+cd ~/apps/garmin-running-analysis && docker compose up -d   # recreates container with new env
 ```
 
 ### Certificate renewal
@@ -249,7 +248,7 @@ live from the configured provider — if `OPENAI_BASE_URL` is not set, it falls 
 
 **Check:**
 ```bash
-ssh ht2-cmd "cat ~/apps/ofl-running-analysis/.env"
+ssh ht2-cmd "cat ~/apps/garmin-running-analysis/.env"
 ```
 
 **Fix:** ensure `OPENAI_BASE_URL` is set correctly and each line has no trailing spaces or merged values.

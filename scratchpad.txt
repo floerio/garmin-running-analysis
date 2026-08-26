@@ -17,4 +17,4 @@
  streamlit run app.py       
 
 
- 
+ echo YOUR_GITHUB_PAT | docker login ghcr.io -u floerio --password-stdin  
