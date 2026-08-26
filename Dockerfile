@@ -16,6 +16,7 @@ COPY pages/ ./pages/
 COPY prompts/ ./prompts/
 COPY queries/ ./queries/
 COPY data_dictionary/ ./data_dictionary/
+COPY business_glossary/ ./business_glossary/
 COPY data.csv ./
 
 EXPOSE 8501

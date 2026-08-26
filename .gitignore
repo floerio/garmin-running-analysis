@@ -1,6 +1,8 @@
 /.env
 /.venv
 /prompt_history.json
+/data.parquet
+/app.log
 
 # Python bytecode
 __pycache__/
@@ -15,6 +17,4 @@ queries/user/
 # Data dictionary - user overrides
 data_dictionary/user/
 business_glossary/user/
-.DS_Store
-.DS_Store
 .DS_Store
