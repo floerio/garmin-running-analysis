@@ -1,7 +1,9 @@
-# AI Data Assistant — Project Documentation
+# OFL Running Analysis — Project Documentation
 
 ## Overview
-A Python CLI and Streamlit web tool that lets the user ask natural language questions about data stored in a CSV file. The AI generates SQL, queries the data via DuckDB, renders a chart if useful, and formulates a plain-English answer.
+A personal AI-powered data assistant for Garmin running data, built by Oliver Floericke. Ask questions in plain English — the app generates DuckDB SQL, queries the data, renders a chart if useful, and formulates a plain-English answer.
+
+- **App title:** OFL Running Analysis
 
 - **Live demo:** https://ofl-running.duckdns.org *(password protected)*
 - **GitLab repo:** `git@iteragit.iteratec.de:ofl/garmin-running-analysis.git`
@@ -307,10 +309,10 @@ All LLM prompts are externalized into Markdown files for runtime editing.
 | **Matplotlib `Agg` backend** | Set in `app.py` before any pyplot import; headless rendering, figures via `st.pyplot()` |
 | **Emoji stripping** | String columns stripped of non-ASCII before charting to avoid matplotlib font warnings |
 | **Question as suptitle** | User question injected as bold chart title so context is always visible |
+| **Material icons** | All UI icons use Streamlit's `:material/icon_name:` syntax (Google Material Symbols) throughout `app.py`, `pages/config.py`, `pages/sql_browser.py`, `pages/log.py` — no emoji icons in the UI |
 | **Password gate** | Optional `APP_PASSWORD` env var enables a login screen; skipped when unset (local dev) |
 | **File logging** | Warnings and errors written to `app.log` with timestamps |
 | **`data.csv` baked into image** | No volume mount needed; deploy script handles updates via a new image build |
-| **CLI arg support** | `python -m src.query_assistant "question"` for scripting/testing |
 
 ---
 

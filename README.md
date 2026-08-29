@@ -1,4 +1,4 @@
-# 🏃 Garmin Running Analysis
+# 🏃 OFL Running Analysis
 
 A personal AI-powered data assistant for Garmin running data. Ask questions in plain English — the app generates SQL, queries your data with DuckDB, writes a clear answer, and renders a chart automatically.
 
@@ -145,6 +145,9 @@ Any OpenAI-compatible provider works.
 
 ### Prompt System
 All LLM prompts are stored as Markdown files in `prompts/` and can be edited at runtime via the Config page. User overrides are saved to `prompts/user/` (gitignored); originals are never modified.
+
+### Visual style
+All UI icons use Streamlit's `:material/icon_name:` syntax (Google Material Symbols) — no emoji in the interface. The Streamlit running indicator is hidden for a cleaner look.
 
 ---
 
