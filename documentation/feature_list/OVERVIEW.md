@@ -30,8 +30,8 @@ All source code, logic, and context needed for implementation is embedded in eac
 | 6 | Follow-up question suggestions (pills) | [F06_followup_suggestions.md](F06_followup_suggestions.md) | Medium | ✅ | `generate_followup_suggestions()` in `src/core.py`; `suggest_followups.md` prompt; buttons rendered below last answer in `app.py`; toggle on Config page. |
 | 7 | PDF export per conversation item | [F07_pdf_export.md](F07_pdf_export.md) | Large | ✅ | `build_pdf_export()` in `src/ui_utils.py`; download button on every history item in `app.py` (with error handling). Full markdown-to-PDF with tables, code blocks, charts. |
 | 8 | Business Glossary | [F08_business_glossary.md](F08_business_glossary.md) | Medium | ✅ | `src/business_glossary_manager.py`, `business_glossary/default.md`, editor on Config page, injected into prompts via `{business_glossary}`. |
-| 9 | Searchable text viewer component | [F09_searchable_text_viewer.md](F09_searchable_text_viewer.md) | Medium | ❌ | No `src/searchable_text.py` or any inline searchable viewer. Log viewer uses `st.code()` (no search). |
-| 10 | View/Edit tabs for Data Dictionary | [F10_data_dictionary_tabs.md](F10_data_dictionary_tabs.md) | Small | ❌ | Config page shows only the raw text editor. No `st.tabs()` with a rendered view tab. |
+| 9 | Searchable text viewer component | [F09_searchable_text_viewer.md](F09_searchable_text_viewer.md) | Medium | ✅ | `src/searchable_text.py` inline CCv2 component copied from reference project; used in Data Dictionary and Business Glossary View tabs in `pages/config.py`. |
+| 10 | View/Edit tabs for Data Dictionary | [F10_data_dictionary_tabs.md](F10_data_dictionary_tabs.md) | Small | ✅ | `st.tabs()` with View (rendered Markdown) and Edit tabs added to both Data Dictionary and Business Glossary sections in `pages/config.py`. |
 | 11 | `MODEL_SELECTION_POSSIBLE` feature flag | [F11_model_selection_flag.md](F11_model_selection_flag.md) | Small | ✅ | `MODEL_SELECTION_POSSIBLE` in `src/core.py`; model selector in `pages/config.py` and sidebar label in `app.py` both guarded by flag. |
 | 12 | ZIP file upload support | [F12_zip_upload.md](F12_zip_upload.md) | Small | ✅ | `extract_csv_from_zip()` and `save_uploaded_file_bytes()` added to `src/core.py`; uploader in `pages/config.py` accepts `.csv` and `.zip`, extracts before merging. |
 | 13 | Automatic CSV backup on upload | ~~F13~~ | — | 🚫 | **Dropped.** This project uses `merge_data()` (incremental merge + dedup) rather than full replacement. The reference project's replace+backup strategy does not apply here. |
@@ -48,20 +48,18 @@ All source code, logic, and context needed for implementation is embedded in eac
 
 | Status | Count | Features |
 |--------|-------|---------|
-| ✅ Fully implemented | 14 | F03, F04, F05, F06, F07, F08, F11, F12, F14, F15, F16, F17, F18, F19 |
+| ✅ Fully implemented | 16 | F03, F04, F05, F06, F07, F08, F09, F10, F11, F12, F14, F15, F16, F17, F18, F19 |
 | 🚫 Dropped | 1 | F13 (not applicable to this project) |
-| ❌ Not implemented | 5 | F01, F02, F09, F10 |
+| ❌ Not implemented | 3 | F01, F02 |
 
 ---
 
 ## Recommended implementation order (respects dependencies)
 
 ```
-F10 → F09 → F02 → F01
+F02 → F01
 ```
 
-- **F10** (small, no deps) — View/Edit tabs for data dictionary
-- **F09** (medium, no deps) — searchable text viewer (improves F10 and log page)
 - **F02** (small, no deps) — dedicated login page (prerequisite for F01)
 - **F01** (medium, depends on F02) — st.navigation multi-page
 

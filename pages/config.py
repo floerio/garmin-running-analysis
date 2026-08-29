@@ -15,6 +15,7 @@ from src import query_manager
 from src import data_dictionary_manager
 from src import business_glossary_manager
 from src import ui_utils
+from src.searchable_text import searchable_text
 
 logger = logging.getLogger(__name__)
 
@@ -317,41 +318,47 @@ st.caption(
     "so the AI understands ambiguous column names, units, and quirks. "
     "Changes take effect immediately. The original `data_dictionary/default.md` is never modified."
 )
-st.caption(
-    "Format: use `## Exact Column Name` as headings, then `**Label:**` and `**Description:**` fields."
-)
 
-current_dd = data_dictionary_manager.load()
-edited_dd = st.text_area(
-    "Data Dictionary",
-    value=current_dd,
-    height=500,
-    key="data_dict_editor",
-    label_visibility="collapsed",
-)
+dd_modified = data_dictionary_manager.is_modified()
+dd_badge = ":material/edit: **Modified**" if dd_modified else ":material/check_circle: Original"
 
-col_save, col_revert, _ = st.columns([1, 1, 4])
+with st.expander(f"**Data dictionary** — {dd_badge}", expanded=False):
+    current_dd = st.session_state.get("prompts", {}).get("data_dictionary", data_dictionary_manager.load())
 
-with col_save:
-    if st.button(":material/save: Save", key="save_data_dict", width="stretch"):
-        data_dictionary_manager.save_user(edited_dd)
-        # Re-inject into prompts session state so it takes effect immediately
-        prompts = get_prompts()
-        prompts["data_dictionary"] = data_dictionary_manager.load()
-        st.session_state["prompts"] = prompts
-        st.success("Saved.")
-        st.rerun()
+    tab_view, tab_edit = st.tabs([":material/search: View & Search", ":material/edit: Edit"])
 
-with col_revert:
-    if dd_modified:
-        if st.button(":material/restart_alt: Revert to original", key="revert_data_dict", width="stretch"):
-            data_dictionary_manager.revert()
-            prompts = get_prompts()
-            prompts["data_dictionary"] = data_dictionary_manager.load()
-            st.session_state["prompts"] = prompts
-            st.success("Reverted to original.")
-            st.rerun()
+    with tab_view:
+        searchable_text(current_dd, height=460, key="dd_viewer")
 
+    with tab_edit:
+        edited_dd = st.text_area(
+            "Data dictionary text",
+            value=current_dd,
+            height=460,
+            key="dd_editor",
+            label_visibility="collapsed",
+        )
+
+        col_save, col_revert, _ = st.columns([1, 1, 4])
+
+        with col_save:
+            if st.button(":material/save: Save", key="save_data_dict", width="stretch"):
+                data_dictionary_manager.save_user(edited_dd)
+                prompts = get_prompts()
+                prompts["data_dictionary"] = data_dictionary_manager.load()
+                st.session_state["prompts"] = prompts
+                st.success("Saved.")
+                st.rerun()
+
+        with col_revert:
+            if dd_modified:
+                if st.button(":material/restart_alt: Revert to original", key="revert_data_dict", width="stretch"):
+                    data_dictionary_manager.revert()
+                    prompts = get_prompts()
+                    prompts["data_dictionary"] = data_dictionary_manager.load()
+                    st.session_state["prompts"] = prompts
+                    st.success("Reverted to original.")
+                    st.rerun()
 st.markdown("---")
 
 # ── Business Glossary editor ─────────────────────────────────────────────────
@@ -365,36 +372,44 @@ st.caption(
     "so the AI correctly maps informal questions to the right columns. "
     "Changes take effect immediately. The original `business_glossary/default.md` is never modified."
 )
-st.caption(
-    "Format: use `## Term Name` as headings, then `**Refers to:**`, `**Maps to:**`, and optional `**Notes:**` fields."
-)
 
-current_bg = business_glossary_manager.load()
-edited_bg = st.text_area(
-    "Business Glossary",
-    value=current_bg,
-    height=500,
-    key="business_glossary_editor",
-    label_visibility="collapsed",
-)
+bg_modified = business_glossary_manager.is_modified()
+bg_badge = ":material/edit: **Modified**" if bg_modified else ":material/check_circle: Original"
 
-col_save, col_revert, _ = st.columns([1, 1, 4])
+with st.expander(f"**Business glossary** — {bg_badge}", expanded=False):
+    current_bg = st.session_state.get("prompts", {}).get("business_glossary", business_glossary_manager.load())
 
-with col_save:
-    if st.button(":material/save: Save", key="save_business_glossary", width="stretch"):
-        business_glossary_manager.save_user(edited_bg)
-        prompts = get_prompts()
-        prompts["business_glossary"] = business_glossary_manager.load()
-        st.session_state["prompts"] = prompts
-        st.success("Saved.")
-        st.rerun()
+    tab_view, tab_edit = st.tabs([":material/search: View & Search", ":material/edit: Edit"])
 
-with col_revert:
-    if bg_modified:
-        if st.button(":material/restart_alt: Revert to original", key="revert_business_glossary", width="stretch"):
-            business_glossary_manager.revert()
-            prompts = get_prompts()
-            prompts["business_glossary"] = business_glossary_manager.load()
-            st.session_state["prompts"] = prompts
-            st.success("Reverted to original.")
-            st.rerun()
+    with tab_view:
+        searchable_text(current_bg, height=460, key="bg_viewer")
+
+    with tab_edit:
+        edited_bg = st.text_area(
+            "Business glossary text",
+            value=current_bg,
+            height=460,
+            key="bg_editor",
+            label_visibility="collapsed",
+        )
+
+        col_save, col_revert, _ = st.columns([1, 1, 4])
+
+        with col_save:
+            if st.button(":material/save: Save", key="save_business_glossary", width="stretch"):
+                business_glossary_manager.save_user(edited_bg)
+                prompts = get_prompts()
+                prompts["business_glossary"] = business_glossary_manager.load()
+                st.session_state["prompts"] = prompts
+                st.success("Saved.")
+                st.rerun()
+
+        with col_revert:
+            if bg_modified:
+                if st.button(":material/restart_alt: Revert to original", key="revert_business_glossary", width="stretch"):
+                    business_glossary_manager.revert()
+                    prompts = get_prompts()
+                    prompts["business_glossary"] = business_glossary_manager.load()
+                    st.session_state["prompts"] = prompts
+                    st.success("Reverted to original.")
+                    st.rerun()

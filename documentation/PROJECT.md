@@ -319,7 +319,5 @@ All LLM prompts are externalized into Markdown files for runtime editing.
 ## Known Issues / Future Work
 - [ ] Multi-page navigation with `st.navigation` / `st.Page()` (F01)
 - [ ] Dedicated login page (F02)
-- [ ] Searchable text viewer component for log and data dictionary (F09)
-- [ ] View/Edit tabs for Data Dictionary on Config page (F10)
 
 See `documentation/feature_list/OVERVIEW.md` for the full backlog with effort estimates and implementation order.
