@@ -322,4 +322,4 @@ All LLM prompts are externalized into Markdown files for runtime editing.
 ## Known Issues / Future Work
 - [ ] All features from the backlog are now implemented.
 
-See `documentation/feature_list/OVERVIEW.md` for the full backlog with effort estimates and implementation order.
+See `documentation/PROJECT.md` for full project documentation.

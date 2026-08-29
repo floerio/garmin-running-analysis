@@ -238,4 +238,4 @@ docker compose ps
 - Data dictionary: `data_dictionary/default.md`
 - Business glossary: `business_glossary/default.md`
 - Prompt files: `prompts/*.md`
-- Feature backlog: `documentation/feature_list/OVERVIEW.md`
+- Deprecated/historical docs: `documentation/_deprecated/` (ignore when updating docs)
