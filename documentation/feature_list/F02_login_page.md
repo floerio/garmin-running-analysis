@@ -20,7 +20,7 @@ Create `pages/login.py` with the following content:
 import os
 import streamlit as st
 
-st.title(":material/lock: OFL Running Analysis")
+st.title(":material/lock: Garmin Running Analysis")
 
 pwd = st.text_input("Password", type="password")
 if st.button("Log in"):

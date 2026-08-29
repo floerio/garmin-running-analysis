@@ -1,4 +1,4 @@
-# 🏃 OFL Running Analysis
+# 🏃 Garmin Running Analysis
 
 A personal AI-powered data assistant for Garmin running data. Ask questions in plain English — the app generates SQL, queries your data with DuckDB, writes a clear answer, and renders a chart automatically.
 

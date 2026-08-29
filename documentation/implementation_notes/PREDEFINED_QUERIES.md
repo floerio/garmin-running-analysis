@@ -1,6 +1,6 @@
 # Pre-defined Queries Feature — Implementation Guide
 
-This document describes how to implement a pre-defined queries feature similar to the one in the OFL Running Analysis project. This feature allows users to select from a set of pre-configured query templates, with the ability to edit them at runtime.
+This document describes how to implement a pre-defined queries feature similar to the one in the Garmin Running Analysis project. This feature allows users to select from a set of pre-configured query templates, with the ability to edit them at runtime.
 
 ## Overview
 

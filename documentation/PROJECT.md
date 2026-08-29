@@ -1,9 +1,9 @@
-# OFL Running Analysis — Project Documentation
+# Garmin Running Analysis — Project Documentation
 
 ## Overview
 A personal AI-powered data assistant for Garmin running data, built by Oliver Floericke. Ask questions in plain English — the app generates DuckDB SQL, queries the data, renders a chart if useful, and formulates a plain-English answer.
 
-- **App title:** OFL Running Analysis
+- **App title:** Garmin Running Analysis
 
 - **Live demo:** https://ofl-running.duckdns.org *(password protected)*
 - **GitLab repo:** `git@iteragit.iteratec.de:ofl/garmin-running-analysis.git`

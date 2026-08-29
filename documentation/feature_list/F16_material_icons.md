@@ -27,7 +27,7 @@ Work through each file below. Every occurrence in the file is listed.
 | Current | Replacement |
 |---|---|
 | `page_icon="📊"` | `page_icon=":material/analytics:"` |
-| `st.title("📊 AI Data Assistant")` | `st.title(":material/analytics: OFL Running Analysis")` |
+| `st.title(":material/analytics: OFL Running Analysis")` | `st.title(":material/analytics: Garmin Running Analysis")` |
 | `st.button("🗑️ Clear conversation")` | `st.button(":material/delete_sweep: Clear conversation")` |
 | `st.markdown("💬 **Chat Mode** \`ON\`")` | `st.markdown(":material/chat: **Chat Mode** \`ON\`")` |
 | `st.markdown("⚪ **Chat Mode** \`OFF\`")` | `st.markdown(":material/chat: **Chat Mode** \`OFF\`")` |

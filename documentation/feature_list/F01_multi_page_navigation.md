@@ -82,7 +82,7 @@ matplotlib.use("Agg")
 import streamlit as st
 from src import core, prompt_manager, data_dictionary_manager, business_glossary_manager, query_manager
 
-st.set_page_config(page_title="OFL Running Analysis", page_icon=":material/analytics:", layout="wide")
+st.set_page_config(page_title="Garmin Running Analysis", page_icon=":material/analytics:", layout="wide")
 
 # Hide the Streamlit running indicator
 st.html("<style>[data-testid='stStatusWidget'] { display: none; }</style>")

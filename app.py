@@ -53,7 +53,7 @@ schema, schema_df = setup()
 st.session_state["schema"] = schema
 st.session_state["schema_df"] = schema_df
 
-st.title(":material/analytics: OFL Running Analysis")
+st.title(":material/analytics: Garmin Running Analysis")
 st.caption("Ask questions about the running data in plain English.")
 
 if "history" not in st.session_state:
