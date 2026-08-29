@@ -39,7 +39,7 @@ with st.sidebar:
     ]
 
     for sample in SAMPLES:
-        if st.button(sample, use_container_width=True, key=f"sample_{hash(sample)}"):
+        if st.button(sample, width="stretch", key=f"sample_{hash(sample)}"):
             st.session_state["sql_browser_query"] = sample
             st.rerun()
 

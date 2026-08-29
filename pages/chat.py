@@ -57,7 +57,7 @@ with st.sidebar:
     with st.expander(":material/star: Pre-defined queries", expanded=False):
         for name in query_manager.QUERY_NAMES:
             query_text = queries.get(name, query_manager.get(name))
-            if st.button(query_text, key=f"query_{name}", use_container_width=True):
+            if st.button(query_text, key=f"query_{name}", width="stretch"):
                 st.session_state._chat_input_prefill = query_text
                 st.rerun()
 
@@ -72,7 +72,7 @@ with st.sidebar:
                 st.rerun()
             with st.container(height=300):
                 for i, p in enumerate(prompt_history):
-                    if st.button(p, key=f"ph_{i}", use_container_width=True):
+                    if st.button(p, key=f"ph_{i}", width="stretch"):
                         st.session_state._chat_input_prefill = p
                         st.rerun()
 
