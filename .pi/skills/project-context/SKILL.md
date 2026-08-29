@@ -18,7 +18,7 @@ A personal AI-powered data assistant for Garmin running data, built by Oliver Fl
 
 | Layer | Technology |
 |---|---|
-| UI | Streamlit (`app.py` + `pages/config.py`) |
+| UI | Streamlit (`app.py` + `pages/config.py`, `pages/log.py`, `pages/sql_browser.py`) |
 | Query engine | DuckDB (queries `data.parquet`) |
 | LLM | OpenAI-compatible API (default: Mistral via `https://api.mistral.ai/v1`) |
 | Charts | matplotlib (`exec()`-based, headless `Agg` backend) |
@@ -33,33 +33,47 @@ A personal AI-powered data assistant for Garmin running data, built by Oliver Fl
 ofl-running-analysis/
 ├── app.py                    # Streamlit main chat UI (password gate, conversation history, chart toggle)
 ├── pages/
-│   └── config.py             # Config page: model selector, data upload/download, prompt & query editor
+│   ├── config.py             # Config page: model selector (flag-gated), data upload/download, prompt & query editor, data dictionary, business glossary, chat mode toggle, follow-up toggle
+│   ├── log.py                # Log viewer page (level filter, refresh, clear)
+│   └── sql_browser.py        # SQL Browser page (editor, sample queries, schema sidebar, CSV download)
 ├── src/
 │   ├── core.py               # ALL shared logic: DuckDB, LLM calls, chart rendering
 │   ├── prompt_manager.py     # Prompt loading, saving, rendering, reverting
-│   ├── query_manager.py      # Pre-defined query loading/saving
+│   ├── query_manager.py      # Pre-defined query loading/saving/reverting + QUERY_META
+│   ├── data_dictionary_manager.py  # data_dictionary/default.md load/save/revert
+│   ├── business_glossary_manager.py# business_glossary/default.md load/save/revert
+│   ├── ui_utils.py           # Shared UI helpers: password gate, prompt history, PDF export
 │   └── query_assistant.py    # CLI entry point
 ├── prompts/                  # LLM prompt files (Markdown, {placeholder} syntax)
 │   ├── sql_guidelines.md     # Shared DuckDB SQL rules block
-│   ├── generate_sql.md       # SQL generation ({question}, {schema}, {sql_guidelines}, {history_section})
-│   ├── fix_sql.md            # SQL fixing ({sql}, {error}, {schema}, {sql_guidelines})
-│   ├── generate_chart_code.md# Chart code generation ({question}, {result_str})
-│   ├── formulate_answer.md   # Answer formulation ({question}, {result_str}, {history_section})
+│   ├── generate_sql.md       # SQL generation
+│   ├── fix_sql.md            # SQL fixing on error
+│   ├── generate_chart_code.md# Chart code generation
+│   ├── formulate_answer.md   # Structured answer formulation
+│   ├── suggest_followups.md  # Follow-up question suggestions
+│   ├── chat_intent.md        # Chat mode: intent classification
+│   ├── chat_followup.md      # Chat mode: follow-up answer from last result
+│   ├── chat_general.md       # Chat mode: general conversational answer
 │   └── user/                 # User overrides (gitignored, never modify originals)
 ├── queries/
 │   ├── default_queries/      # query_1.md … query_5.md (pre-defined sidebar queries)
 │   └── user/                 # User overrides (gitignored)
 ├── data_dictionary/
-│   └── default.md            # YAML data dictionary (all column names, types, descriptions)
+│   └── default.md            # Column names, types, descriptions (plain Markdown)
+├── business_glossary/
+│   └── default.md            # Running-specific terms and Garmin metric names
+├── .streamlit/
+│   └── config.toml           # maxUploadSize = 2048
 ├── data.csv                  # Garmin running export (source of truth, baked into Docker image)
 ├── data.parquet              # Auto-generated from data.csv on startup
 ├── documentation/
 │   ├── PROJECT.md            # Full project documentation
-│   └── DEPLOYMENT.md         # Full deployment guide
+│   ├── DEPLOYMENT.md         # Full deployment guide
+│   └── feature_list/         # Feature backlog with per-feature implementation files
 ├── Dockerfile
 ├── docker-compose.yml
 ├── deploy.sh                 # One-command deploy: build → push GHCR → pull & restart on VPS
-├── requirements.txt          # openai, duckdb, pandas, python-dotenv, matplotlib, streamlit
+├── requirements.txt          # openai, duckdb, pandas, python-dotenv, matplotlib, streamlit, reportlab
 └── .pi/skills/               # AI coding agent skills
 ```
 
@@ -69,16 +83,23 @@ ofl-running-analysis/
 
 ```
 User Question
-  → ensure_parquet()          CSV→Parquet if data.csv is newer
-  → get_schema()              Column names/types + 5 sample rows → context for LLM
-  → generate_sql()            LLM writes DuckDB SQL (temperature=0)
-  → run_query_with_retries()  DuckDB executes SQL; on error calls fix_sql() up to 3×
-  → formulate_answer()        LLM writes plain-English answer
-  → generate_chart_code()     LLM returns matplotlib code or None
-  → render_chart()            exec() with df, plt, pd, np, FuncFormatter in scope
+  → ensure_parquet()               CSV→Parquet if data.csv is newer
+  → get_schema()                   Column names/types + 5 sample rows → context for LLM
+  [Chat Mode ON?]
+    → classify_intent()            LLM classifies: data_question / followup / general
+      ├─ followup → formulate_followup_answer()   answers from last result, skip SQL
+      ├─ general  → formulate_general_answer()    conversational reply, skip SQL
+      └─ data_question → continues below
+  → generate_sql()                 LLM writes DuckDB SQL (temperature=0)
+  → run_query_with_retries()       DuckDB executes SQL; on error calls fix_sql() up to 3×
+  → format_result_for_prompt()     truncates to 200 rows for LLM injection
+  → formulate_answer()             LLM writes structured answer (Facts/Summary/Analysis/Suggestions)
+  → generate_chart_code()          LLM returns matplotlib code or None
+  → render_chart()                 exec() with df, plt, pd, np, FuncFormatter, safe_pace_to_seconds in scope
+  → generate_followup_suggestions() LLM suggests 3 follow-up questions (shown as pills)
 ```
 
-All LLM calls use the currently selected model (switchable at runtime via Config page).
+All LLM calls use `st.session_state.selected_model` (controlled by `MODEL_SELECTION_POSSIBLE` flag).
 
 ---
 
@@ -131,6 +152,8 @@ Script constants in `src/core.py`:
 CSV_FILE = "data.csv"
 PARQUET_FILE = "data.parquet"
 MODEL = os.getenv("OPENAI_MODEL", "gpt-4o")
+MODEL_SELECTION_POSSIBLE = os.getenv("MODEL_SELECTION_POSSIBLE", "").strip().lower() == "true"
+LLM_RESULT_ROW_LIMIT = 200
 ```
 
 ---
@@ -185,10 +208,22 @@ docker compose ps
 - **Parquet** — 3–10× faster queries than CSV, auto-regenerated when `data.csv` is newer
 - **Schema passed to LLM** — column names, types, and 5 sample rows improve SQL generation
 - **SQL retry loop** — LLM receives broken SQL + error and self-corrects, up to 3 attempts
-- **Model selector** — fetches live from provider API, filters out non-chat models
+- **Model selector** — fetches live from provider API, filters out non-chat models; visibility controlled by `MODEL_SELECTION_POSSIBLE` env flag
+- **Chat Mode** — `classify_intent()` routes each question; followup/general skip SQL entirely
+- **Follow-up suggestions** — `generate_followup_suggestions()` returns 3 AI-suggested questions as clickable pills after each data answer
+- **PDF export** — `build_pdf_export()` in `src/ui_utils.py`; per-answer download button in `app.py`
+- **Business Glossary** — `business_glossary/default.md` injected into `generate_sql` and `formulate_answer` as `{business_glossary}`
+- **SQL Browser** — `pages/sql_browser.py` with editor, sample queries, schema sidebar, CSV download
+- **Log Viewer** — `pages/log.py` with level filtering, refresh, and clear
 - **Chart via `exec()`** — generated code patched before exec to fix known LLM mistakes (e.g. `set_formatter` → `set_major_formatter`)
 - **Password gate** — optional `APP_PASSWORD` prevents unauthenticated API cost abuse
 - **`data.csv` baked into image** — no volume mount needed; deploy script handles updates
+
+---
+
+## Standing Rules
+
+- **Whenever `documentation/PROJECT.md` is updated, `README.md` must also be updated** to stay in sync. Both files are the public-facing and internal-facing views of the same project state — they must never diverge.
 
 ---
 

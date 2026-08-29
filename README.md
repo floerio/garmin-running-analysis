@@ -11,8 +11,14 @@ A personal AI-powered data assistant for Garmin running data. Ask questions in p
 - 💬 **Chat interface** — ask questions in plain English about your running history
 - 🤖 **LLM-powered SQL** — automatically generates and self-corrects DuckDB SQL queries
 - 📊 **Auto charts** — matplotlib charts generated and rendered per answer
-- 🔀 **Model selector** — switch between available LLMs at runtime via the Config page
+- 📄 **PDF export** — download any answer (question + text + chart + SQL) as a PDF
+- 💡 **Follow-up suggestions** — AI-generated clickable question pills after each answer
+- 🔀 **Chat Mode** — intent classification routes follow-up questions without re-running SQL
+- 🔎 **SQL Browser** — write and run DuckDB SQL directly against your data
+- 📋 **Log Viewer** — view and filter the app log in-browser
+- 🔀 **Model selector** — switch between available LLMs at runtime (when enabled via flag)
 - ✏️ **Runtime-editable prompts** — edit all AI prompts via the Config page without code changes
+- 📚 **Business Glossary** — domain terms injected into prompts for better SQL generation
 - 📥 **Data upload** — upload Garmin CSV files to merge new activities (duplicates skipped)
 - 📤 **Data download** — download current dataset as CSV
 - 🕓 **Conversation history** — multi-turn questions with full context
@@ -29,6 +35,7 @@ A personal AI-powered data assistant for Garmin running data. Ask questions in p
 | Query engine | [DuckDB](https://duckdb.org) |
 | LLM | OpenAI-compatible API (Mistral, Claude, GPT, …) |
 | Charts | matplotlib |
+| PDF export | ReportLab |
 | Data | Garmin Connect CSV export |
 
 ---
@@ -52,6 +59,7 @@ OPENAI_API_KEY=<your-key>
 OPENAI_BASE_URL=https://api.mistral.ai/v1
 OPENAI_MODEL=mistral-medium-latest
 APP_PASSWORD=<optional-password>
+# MODEL_SELECTION_POSSIBLE=true   # Show model selector on Config page
 ```
 
 Launch the web UI:
@@ -73,26 +81,39 @@ python -m src.query_assistant "show my total distance per month"
 User Question
      │
      ▼
-1. ensure_parquet()       CSV → Parquet (only when data.csv is newer)
+1. ensure_parquet()            CSV → Parquet (only when data.csv is newer)
      │
      ▼
-2. get_schema()           Column names, types + 5 sample rows → passed to LLM
+2. get_schema()                Column names, types + 5 sample rows → passed to LLM
      │
      ▼
-3. generate_sql()         LLM generates DuckDB SQL (temperature=0)
+[Chat Mode ON?]
+     ├─ classify_intent()      LLM classifies: data_question / followup / general
+     │   ├─ followup           → formulate_followup_answer()  (no SQL)
+     │   ├─ general            → formulate_general_answer()   (no SQL)
+     │   └─ data_question      → continues below
      │
      ▼
-4. run_query()            DuckDB executes SQL → DataFrame
-     │  on error          fix_sql() → LLM self-corrects, retries up to 3×
+3. generate_sql()              LLM generates DuckDB SQL (temperature=0)
      │
      ▼
-5. formulate_answer()     LLM writes a plain-English answer
+4. run_query()                 DuckDB executes SQL → DataFrame
+     │  on error               fix_sql() → LLM self-corrects, retries up to 3×
      │
      ▼
-6. generate_chart_code()  LLM decides if a chart is useful, returns matplotlib code
+5. format_result_for_prompt()  Truncates to 200 rows before LLM injection
      │
      ▼
-   render_chart()         Code patched + executed, Figure returned
+6. formulate_answer()          LLM writes structured answer (Facts / Summary / Analysis / Suggestions)
+     │
+     ▼
+7. generate_chart_code()       LLM decides if a chart is useful, returns matplotlib code
+     │
+     ▼
+   render_chart()              Code patched + executed, Figure returned
+     │
+     ▼
+8. generate_followup_suggestions()  3 AI-suggested follow-up questions rendered as pills
 ```
 
 ---
@@ -114,27 +135,28 @@ Locations: Hamburg, Gremersdorf, Kungälv.
 | `OPENAI_BASE_URL` | Provider base URL (e.g. `https://api.mistral.ai/v1`) |
 | `OPENAI_MODEL` | Default model (e.g. `mistral-medium-latest`) |
 | `APP_PASSWORD` | Optional — enables password gate in the web UI |
+| `MODEL_SELECTION_POSSIBLE` | Set to `true` to show model selector on the Config page |
 
-Any OpenAI-compatible provider works. The model selector on the Config page fetches available models live from the configured `OPENAI_BASE_URL`.
+Any OpenAI-compatible provider works.
 
 ### Data Management
-- **Upload**: Merge new Garmin CSV data via the Config page. Duplicates (based on Date + Title + Activity Type) are automatically skipped.
+- **Upload**: Merge new Garmin CSV data via the Config page. Duplicates (based on `Date + Title + Activity Type`) are automatically skipped.
 - **Download**: Export your current dataset as CSV from the Config page.
 
 ### Prompt System
-All LLM prompts are stored as Markdown files in `prompts/` and can be edited at runtime via the Config page. User overrides are saved to `prompts/user/` (gitignored).
+All LLM prompts are stored as Markdown files in `prompts/` and can be edited at runtime via the Config page. User overrides are saved to `prompts/user/` (gitignored); originals are never modified.
 
 ---
 
 ## Deployment
 
-The app is containerized and deployed to a Hetzner VPS via GitLab Container Registry and Traefik.
+The app is containerized and deployed to a Hetzner VPS via GHCR and Traefik.
 
 ```bash
-./deploy.sh   # build → push to GitLab registry → pull & restart on VPS
+./deploy.sh   # build (linux/amd64) → push GHCR → pull & restart on VPS
 ```
 
-See [DEPLOYMENT.md](DEPLOYMENT.md) for the full setup guide.
+See [documentation/DEPLOYMENT.md](documentation/DEPLOYMENT.md) for the full setup guide.
 
 ---
 
@@ -142,41 +164,47 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for the full setup guide.
 
 ```
 garmin-running-analysis/
-├── app.py                # Streamlit web UI (main chat interface)
+├── app.py                        # Streamlit web UI (main chat interface)
 ├── pages/
-│   └── config.py         # Configuration page (model + prompt editing)
-├── src/                  # Utility modules
-│   ├── __init__.py
-│   ├── core.py           # Shared logic: DuckDB, LLM calls, chart rendering
-│   ├── prompt_manager.py # Prompt loading, saving, and rendering
-│   └── query_assistant.py # CLI entry point
-├── prompts/              # AI prompt files (Markdown format)
+│   ├── config.py                 # Config page (model, prompts, queries, data, glossary)
+│   ├── log.py                    # Log viewer page
+│   └── sql_browser.py            # SQL Browser page
+├── src/
+│   ├── core.py                   # Shared logic: DuckDB, LLM calls, chart rendering
+│   ├── prompt_manager.py         # Prompt loading, saving, rendering, reverting
+│   ├── query_manager.py          # Pre-defined query management
+│   ├── data_dictionary_manager.py
+│   ├── business_glossary_manager.py
+│   ├── ui_utils.py               # Shared UI helpers: password gate, prompt history, PDF export
+│   └── query_assistant.py        # CLI entry point
+├── prompts/                      # AI prompt files (Markdown, {placeholder} syntax)
 │   ├── sql_guidelines.md
 │   ├── generate_sql.md
 │   ├── fix_sql.md
 │   ├── generate_chart_code.md
-│   └── formulate_answer.md
-│   └── user/             # User overrides (gitignored)
-├── queries/              # Pre-defined queries
-│   ├── default_queries/
-│   │   ├── query_1.md
-│   │   ├── query_2.md
-│   │   ├── query_3.md
-│   │   ├── query_4.md
-│   │   └── query_5.md
-│   └── user/             # User overrides (gitignored)
-├── data.csv              # Garmin running export
-├── requirements.txt      # Python dependencies
+│   ├── formulate_answer.md
+│   ├── suggest_followups.md
+│   ├── chat_intent.md
+│   ├── chat_followup.md
+│   ├── chat_general.md
+│   └── user/                     # User overrides (gitignored)
+├── queries/
+│   ├── default_queries/          # query_1.md … query_5.md
+│   └── user/                     # User overrides (gitignored)
+├── data_dictionary/
+│   └── default.md
+├── business_glossary/
+│   └── default.md
+├── data.csv                      # Garmin running export (baked into Docker image)
+├── data.parquet                  # Auto-generated from data.csv
+├── requirements.txt
 ├── Dockerfile
 ├── docker-compose.yml
 ├── deploy.sh
-├── documentation/
-│   ├── PROJECT.md        # Detailed project documentation
-│   ├── DEPLOYMENT.md     # Deployment guide
-│   └── implementation_notes/
-│       └── PROMPT_SYSTEM_MIGRATION.md
-└── .pi/skills/           # AI coding agent skills
-    └── developing-with-streamlit/
+└── documentation/
+    ├── PROJECT.md                # Detailed project documentation
+    ├── DEPLOYMENT.md             # Deployment guide
+    └── feature_list/             # Feature backlog
 ```
 
 ---

@@ -143,7 +143,10 @@ with col_upload:
                 if os.path.exists(temp_path):
                     os.remove(temp_path)
                 
-                st.success(message)
+                if rows_added > 0:
+                    st.success(message)
+                else:
+                    st.info(message)
                 
                 # Always rerun to reload fresh data and schema
                 st.rerun()

@@ -3,51 +3,68 @@
 ## Overview
 A Python CLI and Streamlit web tool that lets the user ask natural language questions about data stored in a CSV file. The AI generates SQL, queries the data via DuckDB, renders a chart if useful, and formulates a plain-English answer.
 
+- **Live demo:** https://ofl-running.duckdns.org *(password protected)*
+- **GitLab repo:** `git@iteragit.iteratec.de:ofl/garmin-running-analysis.git`
+
 ---
 
 ## File Structure
 
 ```
 garmin-running-analysis/
-├── .env                  # API credentials and config (not committed)
-├── .venv                 # Python virtual environment
-├── requirements.txt      # Python dependencies
-├── data.csv              # Source data (Garmin running activities export)
-├── data.parquet          # Auto-generated from data.csv (faster queries)
-├── app.py                # Streamlit web UI (main chat interface)
+├── .env                          # API credentials and config (not committed)
+├── .venv                         # Python virtual environment
+├── requirements.txt              # Python dependencies
+├── data.csv                      # Source data (Garmin running activities export)
+├── data.parquet                  # Auto-generated from data.csv (faster queries)
+├── app.py                        # Streamlit web UI (main chat interface)
 ├── pages/
-│   └── config.py         # Configuration page (model + data upload/download + prompt editing)
-├── src/                  # Utility modules
+│   ├── config.py                 # Configuration page (model, data upload/download, prompts, queries)
+│   ├── log.py                    # Log viewer page (level filter, refresh, clear)
+│   └── sql_browser.py            # SQL Browser page (editor, sample queries, schema sidebar, CSV download)
+├── src/
 │   ├── __init__.py
-│   ├── core.py           # Shared logic: DuckDB, LLM calls, chart rendering
-│   ├── prompt_manager.py # Prompt loading, saving, and rendering
-│   └── query_assistant.py # CLI entry point
-├── prompts/              # AI prompt files (Markdown format)
-│   ├── sql_guidelines.md # Shared block: DuckDB SQL rules
-│   ├── generate_sql.md   # SQL generation prompt
-│   ├── fix_sql.md        # SQL fixing prompt
-│   ├── generate_chart_code.md # Chart code generation prompt
-│   ├── formulate_answer.md # Answer formulation prompt
-│   └── user/             # User overrides (gitignored)
-├── queries/              # Pre-defined queries (selectable from sidebar)
+│   ├── core.py                   # Shared logic: DuckDB, LLM calls, chart rendering
+│   ├── prompt_manager.py         # Prompt loading, saving, rendering, and reverting
+│   ├── query_manager.py          # Pre-defined query loading, saving, reverting, and metadata
+│   ├── data_dictionary_manager.py# Data dictionary load/save/revert (plain Markdown)
+│   ├── business_glossary_manager.py # Business glossary load/save/revert (plain Markdown)
+│   ├── ui_utils.py               # Shared UI helpers: password gate, prompt history, PDF export
+│   └── query_assistant.py        # CLI entry point
+├── prompts/                      # AI prompt files (Markdown, {placeholder} syntax)
+│   ├── sql_guidelines.md         # Shared block: DuckDB SQL rules
+│   ├── generate_sql.md           # SQL generation
+│   ├── fix_sql.md                # SQL fixing on error
+│   ├── generate_chart_code.md    # Chart code generation
+│   ├── formulate_answer.md       # Structured answer formulation
+│   ├── suggest_followups.md      # Follow-up question suggestions
+│   ├── chat_intent.md            # Chat mode: intent classification
+│   ├── chat_followup.md          # Chat mode: follow-up answer
+│   ├── chat_general.md           # Chat mode: general conversational answer
+│   └── user/                     # User overrides (gitignored, originals never modified)
+├── queries/
 │   ├── default_queries/
-│   │   ├── query_1.md   # Pre-defined query 1
-│   │   ├── query_2.md   # Pre-defined query 2
-│   │   ├── query_3.md   # Pre-defined query 3
-│   │   ├── query_4.md   # Pre-defined query 4
-│   │   └── query_5.md   # Pre-defined query 5
-│   └── user/             # User overrides (gitignored)
-├── Dockerfile            # Container image definition
-├── docker-compose.yml    # Compose config for container deployment
-├── .dockerignore         # Excludes local dev artifacts from Docker build context
-├── deploy.sh             # One-command deploy script
+│   │   ├── query_1.md            # Pre-defined query 1
+│   │   ├── query_2.md            # Pre-defined query 2
+│   │   ├── query_3.md            # Pre-defined query 3
+│   │   ├── query_4.md            # Pre-defined query 4
+│   │   └── query_5.md            # Pre-defined query 5
+│   └── user/                     # User overrides (gitignored)
+├── data_dictionary/
+│   └── default.md                # Column names, types, descriptions (Markdown)
+├── business_glossary/
+│   └── default.md                # Running terms, Garmin metric names, user phrasings
+├── .streamlit/
+│   └── config.toml               # maxUploadSize = 2048
+├── Dockerfile
+├── docker-compose.yml
+├── .dockerignore
+├── deploy.sh                     # One-command deploy: build → push GHCR → pull & restart on VPS
 ├── documentation/
-│   ├── DEPLOYMENT.md     # Deployment guide
-│   ├── PROJECT.md        # This file
-│   └── implementation_notes/
-│       └── PROMPT_SYSTEM_MIGRATION.md
-└── .pi/skills/           # AI coding agent skills
-    └── developing-with-streamlit/
+│   ├── DEPLOYMENT.md             # Deployment guide
+│   ├── PROJECT.md                # This file
+│   └── feature_list/             # Feature backlog with per-feature implementation files
+└── .pi/skills/                   # AI coding agent skills
 ```
 
 ---
@@ -55,7 +72,7 @@ garmin-running-analysis/
 ## Data
 - **Source:** Garmin Connect activity export (CSV)
 - **File:** `data.csv` → auto-converted to `data.parquet` on startup
-- **Content:** Running activities with columns like:
+- **Content:** Running activities. Key columns:
   - `Activity Type`, `Date`, `Title`, `Distance`, `Calories`, `Time`
   - `Avg HR`, `Max HR`, `Avg Pace`, `Best Pace`
   - `Total Ascent`, `Total Descent`, `Avg Run Cadence`, `Max Run Cadence`
@@ -81,8 +98,8 @@ garmin-running-analysis/
 OPENAI_API_KEY=<your-key>
 OPENAI_BASE_URL=https://api.mistral.ai/v1
 OPENAI_MODEL=mistral-medium-latest
-APP_PASSWORD=<your-password>   # If set, enables a simple password gate
-# MODEL_SELECTION_POSSIBLE=true  # If set to true, shows model selector on Config page
+APP_PASSWORD=<your-password>           # If set, enables a simple password gate
+# MODEL_SELECTION_POSSIBLE=true        # If set to true, shows model selector on Config page
 ```
 
 `OPENAI_BASE_URL` must point to an OpenAI-compatible API. The app uses the Mistral API directly.
@@ -92,7 +109,7 @@ Any OpenAI-compatible provider works — just change `OPENAI_BASE_URL` and `OPEN
 ```python
 CSV_FILE = "data.csv"
 PARQUET_FILE = "data.parquet"
-MODEL = os.getenv("OPENAI_MODEL", "gpt-4o")           # fallback if env not set
+MODEL = os.getenv("OPENAI_MODEL", "gpt-4o")            # fallback if env not set
 MODEL_SELECTION_POSSIBLE = os.getenv("MODEL_SELECTION_POSSIBLE", "").strip().lower() == "true"
 LLM_RESULT_ROW_LIMIT = 200                             # max rows passed to the LLM in prompts
 ```
@@ -116,9 +133,8 @@ pandas
 python-dotenv
 matplotlib
 streamlit
+reportlab
 ```
-
-> **Note:** Python 3.10+ syntax (`X | Y` type unions) is not used — the code is compatible with Python 3.9+.
 
 ---
 
@@ -134,23 +150,29 @@ Opens in the browser at `http://localhost:8501`. Supports:
 - Chat-style interface with full conversation history
 - Structured answer (Facts / Summary / Analysis / Suggestions) per question
 - SQL display, data table, and chart per question
-- Schema viewer in the sidebar
-- Prompt history (persisted to `prompt_history.json`)
-- Pre-defined queries selector in the sidebar
-- Toggle to enable/disable automatic chart generation
+- Per-answer PDF export (question + answer + chart + SQL)
+- Pre-defined query buttons in the sidebar
+- Follow-up question suggestions (AI-generated pills below each answer)
+- Chat Mode toggle (intent classification for conversational follow-ups)
 - Optional password gate via `APP_PASSWORD` env var
 - Clear conversation button
 
-### Configuration Page
-Access via sidebar navigation → **Config** page. Provides:
-- **Model selector** — fetches available models live from the configured provider
-- **Data upload** — upload Garmin CSV to merge new activities (duplicates skipped)
-- **Data download** — export current dataset as CSV
-- **Prompt editor** — edit all AI prompts at runtime; each prompt expander shows a placeholder reference table with all available `{placeholder}` variables and their descriptions
-- **Query editor** — edit all pre-defined queries at runtime
+### Pages
+
+| Page | File | Description |
+|------|------|-------------|
+| **Chat** | `app.py` | Main chat interface |
+| **Config** | `pages/config.py` | Model selector (when enabled), data upload/download, prompt editor, query editor, data dictionary editor, business glossary editor, chart toggle, chat mode toggle, follow-up suggestions toggle |
+| **SQL Browser** | `pages/sql_browser.py` | Write and run DuckDB SQL directly; schema sidebar; sample queries; CSV download |
+| **Log** | `pages/log.py` | View `app.log` with level filtering, refresh, and clear |
+
+### Model Selector
+The model selector on the Config page is controlled by the `MODEL_SELECTION_POSSIBLE` environment variable:
+- `MODEL_SELECTION_POSSIBLE=true` — dropdown visible; user can switch models at runtime (developer/admin mode).
+- Unset or any other value — model is fixed by `OPENAI_MODEL`; no model UI shown (end-user mode).
 
 ### Pre-defined Queries
-The app includes 5 pre-defined queries that users can select from the sidebar. These appear as buttons showing the query text, and clicking one pre-fills the chat input. Queries can be edited on the Config page, with user overrides saved to `queries/user/`. The original defaults in `queries/default_queries/` are never modified.
+5 pre-defined queries selectable from the sidebar. Clicking one pre-fills the chat input. Editable on the Config page; user overrides saved to `queries/user/` (gitignored); originals never modified.
 
 ### CLI — Interactive mode
 ```bash
@@ -162,7 +184,6 @@ Type questions at the prompt. Exit with `/exit`, `exit`, or `quit`.
 ```bash
 python -m src.query_assistant "how many runs have i done"
 python -m src.query_assistant "show my total distance per month"
-python -m src.query_assistant "list the runs grouped by location"
 ```
 
 ---
@@ -173,82 +194,85 @@ python -m src.query_assistant "list the runs grouped by location"
 User Question
      │
      ▼
-1. ensure_parquet()            → converts data.csv → data.parquet if CSV is newer
+1. ensure_parquet()             → converts data.csv → data.parquet if CSV is newer
      │
      ▼
-2. get_schema()                → reads column names/types + 5 sample rows from Parquet
+2. get_schema()                 → reads column names/types + 5 sample rows from Parquet
      │
      ▼
-3. generate_sql()              → LLM generates DuckDB SQL (temperature=0)
+[Chat Mode ON?]
+     │ YES → classify_intent()  → LLM classifies: "data_question" | "followup" | "general"
+     │         ├─ followup      → formulate_followup_answer() — answers from last result
+     │         ├─ general       → formulate_general_answer()  — conversational reply
+     │         └─ data_question → continues pipeline below
+     │ NO  → continues pipeline below
      │
      ▼
-4. run_query_with_retries()    → DuckDB executes SQL on data.parquet → DataFrame
-     │  (on error)               calls fix_sql() → LLM fixes broken SQL, retries up to 3×
+3. generate_sql()               → LLM generates DuckDB SQL (temperature=0)
      │
      ▼
-5. format_result_for_prompt()  → truncates DataFrame to 200 rows for LLM injection;
-     │                            appends a note when result is larger
+4. run_query_with_retries()     → DuckDB executes SQL on data.parquet → DataFrame
+     │  (on error)                calls fix_sql() → LLM fixes broken SQL, retries up to 3×
+     │
      ▼
-6. formulate_answer()          → LLM writes structured answer (temperature=0)
-     │                            sections: Facts / Summary / Analysis / Suggestions
+5. format_result_for_prompt()   → truncates DataFrame to 200 rows for LLM injection;
+     │                             appends a note when result is larger
      ▼
-7. generate_chart_code()       → LLM decides if chart is useful, returns matplotlib code
-     │                            (or None if not worth visualising)
+6. formulate_answer()           → LLM writes structured answer (temperature=0)
+     │                             sections: Facts / Summary / Analysis / Suggestions
      ▼
-   render_chart()              → patches code, execs with df in scope, returns Figure
-                                 - User question injected as bold suptitle
-                                 - Code patched before exec to fix known LLM mistakes
-                                 - Web UI: renders via st.pyplot()
-                                 - CLI: calls plt.show() for a pop-up window
+7. generate_chart_code()        → LLM decides if chart is useful, returns matplotlib code
+     │                             (or None if not worth visualising)
+     ▼
+   render_chart()               → patches code, execs with df in scope, returns Figure
+     │
+     ▼
+8. generate_followup_suggestions() → LLM suggests 3 follow-up questions (shown as pills)
 ```
 
-All LLM calls pass the currently selected model — switchable at runtime via the Config page.
+All LLM calls pass the currently selected model (`st.session_state.selected_model`).
 
 ---
 
 ## Data Management
 
-The app supports uploading and downloading CSV data via the Config page.
+Managed via the Config page.
 
-### Upload Feature
-- **Merge mode**: New activities are added, duplicates are skipped
-- **Duplicate detection**: Uses `Date + Title + Activity Type` as unique key
+### Upload
+- **Merge mode**: New activities merged, duplicates skipped
+- **Duplicate detection**: `Date + Title + Activity Type` as unique key
 - **Column validation**: Ensures uploaded CSV matches existing structure
-- **Date normalization**: Handles different date formats automatically
+- **Date normalization**: Handles different date formats
 - **Whitespace handling**: Strips extra spaces from string columns
 
-### Download Feature
-- Exports current `data.csv` file
-- One-click download via browser
+### Download
+- Exports current `data.csv` as a browser download
 
 ---
 
 ## Prompt System
 
-All LLM prompts have been externalized from the code into Markdown files for runtime editing.
+All LLM prompts are externalized into Markdown files for runtime editing.
 
 ### Architecture
-- **Prompt files**: Stored in `prompts/` as `.md` files with `{placeholder}` syntax
-- **Shared blocks**: Reusable text (e.g., `sql_guidelines.md`) injected into other prompts
-- **User overrides**: Saved to `prompts/user/` (gitignored), originals never modified
-- **Prompt manager**: `src/prompt_manager.py` handles loading, rendering, saving, and reverting
+- **Prompt files**: `prompts/*.md` with `{placeholder}` syntax
+- **Shared blocks**: `sql_guidelines.md` injected into SQL prompts
+- **User overrides**: Saved to `prompts/user/` (gitignored); originals never modified
+- **Prompt manager**: `src/prompt_manager.py` — load, render, save, revert
 
 ### Available Prompts
 
 | Prompt | Purpose | Key Placeholders |
 |--------|---------|------------------|
-| `sql_guidelines` | DuckDB SQL rules (shared block) | None |
-| `generate_sql` | SQL query generation | `{question}`, `{schema}`, `{schema_description}`, `{sql_guidelines}`, `{history_section}` |
+| `sql_guidelines` | DuckDB SQL rules (shared block) | — |
+| `generate_sql` | SQL query generation | `{question}`, `{schema}`, `{schema_description}`, `{sql_guidelines}`, `{business_glossary}`, `{history_section}` |
 | `fix_sql` | SQL error fixing | `{sql}`, `{error}`, `{schema}`, `{schema_description}`, `{sql_guidelines}` |
 | `generate_chart_code` | Chart code generation | `{question}`, `{result_str}`, `{schema_description}` |
-| `formulate_answer` | Answer formulation | `{question}`, `{result_str}`, `{schema_description}`, `{history_section}` |
-
-### Usage
-1. Navigate to the **Config** page via sidebar
-2. Select your AI model from the dropdown
-3. Expand any prompt section to edit its text
-4. Click **Save** to apply changes (immediate effect)
-5. Click **Revert** to restore the original
+| `formulate_answer` | Structured answer formulation | `{question}`, `{result_str}`, `{schema_description}`, `{business_glossary}`, `{history_section}` |
+| `suggest_followups` | Follow-up question suggestions | `{question}`, `{result_str}` |
+| `chat_intent` | Chat mode: classify question intent | `{question}`, `{last_question}`, `{last_result_preview}`, `{history_section}` |
+| `chat_followup` | Chat mode: answer follow-up from last result | `{question}`, `{last_question}`, `{last_result}`, `{history_section}` |
+| `chat_general` | Chat mode: conversational reply | `{question}`, `{history_section}` |
 
 ---
 
@@ -257,51 +281,45 @@ All LLM prompts have been externalized from the code into Markdown files for run
 | Decision | Reason |
 |----------|--------|
 | **DuckDB** | Reads Parquet/CSV directly, no DB setup, fast on large files |
-| **Parquet over CSV** | Binary columnar format: 3–10x faster queries, smaller file, typed schema |
+| **Parquet over CSV** | Binary columnar format: 3–10× faster queries, typed schema |
 | **Auto CSV→Parquet conversion** | Compares file mtimes — regenerates only when `data.csv` is newer |
-| **Schema passed to LLM** | Gives column names, types and sample rows → better SQL generation |
-| **`src/core.py` shared module** | All LLM/DuckDB/chart logic lives here; both CLI and web UI import it — no duplication |
-| **`src/query_manager.py`** | Dedicated module for pre-defined query load/save/revert/override with `QUERY_META` (title + description per query); same pattern as `prompt_manager.py` |
-| **`src/data_dictionary_manager.py`** | Manages `data_dictionary/default.md` as plain Markdown; load/save/revert/is_modified/original_text; no YAML parsing |
-| **`src/business_glossary_manager.py`** | Manages `business_glossary/default.md` — running-specific terms, Garmin metric names, and user phrasings; injected into `generate_sql` and `formulate_answer` as `{business_glossary}` |
-| **`src/ui_utils.py`** | Shared UI helpers used by both `app.py` and `pages/config.py`: prompt history persistence, password gate, PDF export (`build_pdf_export`) |
-| **PDF export** | Per-answer `📄 Export as PDF` download button; uses ReportLab to render question, answer (Markdown → flowables), chart image, and SQL into an A4 document |}
-| **Data dictionary as plain Markdown** | `data_dictionary/default.md` uses `## Column Name` headings with `**Label:**` and `**Description:**` fields; injected into all LLM prompts as `{data_dictionary}` via `prompt_manager.render()` |
+| **Schema passed to LLM** | Column names, types, and sample rows improve SQL generation |
+| **`src/core.py` shared module** | All LLM/DuckDB/chart logic; both CLI and web UI import it — no duplication |
+| **`src/prompt_manager.py`** | Load/save/revert/render with `PROMPT_META` (title + placeholder reference per prompt) |
+| **`src/query_manager.py`** | Load/save/revert with `QUERY_META` (title + description per query) |
+| **`src/data_dictionary_manager.py`** | `data_dictionary/default.md` as plain Markdown; load/save/revert/is_modified |
+| **`src/business_glossary_manager.py`** | `business_glossary/default.md` — running-specific terms; injected into `generate_sql` and `formulate_answer` as `{business_glossary}` |
+| **`src/ui_utils.py`** | Shared UI helpers used by `app.py` and `pages/config.py`: prompt history, password gate, PDF export |
+| **PDF export** | Per-answer `📄 Export as PDF` button; ReportLab renders question, answer (Markdown → flowables), chart image, and SQL into A4 |
+| **Chat Mode** | `classify_intent()` routes each question: "data_question" runs the full pipeline; "followup" and "general" skip SQL entirely — faster and cheaper |
+| **Follow-up suggestions** | `generate_followup_suggestions()` runs after each data answer; 3 AI-suggested questions rendered as clickable pills below the answer |
+| **`MODEL_SELECTION_POSSIBLE` flag** | Controls whether the model dropdown is shown on the Config page; when off, model is fixed by `OPENAI_MODEL` |
 | **Two LLM calls (SQL + answer)** | Clean separation of concerns |
 | **`temperature=0` everywhere** | Fully deterministic output across all LLM calls |
-| **SQL retry loop (3 attempts)** | LLM receives broken SQL + error and fixes it automatically |
-| **Model selector** | Available models fetched live from the provider API; non-chat models (embeddings, rerankers, TTS, etc.) filtered out; selection persisted in session state and passed to all LLM calls |
-| **LLM result truncation** | `format_result_for_prompt()` caps DataFrame results at 200 rows before injecting into prompts; a note tells the LLM the result is partial so it doesn't overstate completeness |
-| **Structured answer format** | `formulate_answer.md` prompt instructs the LLM to produce four named sections (Facts / Summary / Analysis / Suggestions); renders natively as Markdown in the chat UI |
-| **Prompt placeholder reference table** | Config page shows a per-prompt table of all `{placeholder}` variables and their descriptions; `PROMPT_META` in `prompt_manager.py` is the single source of truth |
-| **Chart via `exec()`** | LLM generates matplotlib code, executed in-process with `df`, `plt`, `pd`, `np`, `FuncFormatter`, and `safe_pace_to_seconds` in scope |
-| **Chart code patching** | Generated code is patched before exec to fix known LLM mistakes (e.g. `set_formatter` → `set_major_formatter`, fragile pace parsers replaced with `safe_pace_to_seconds`) |
-| **Datetime → string conversion** | datetime64 columns converted to strings before charting so LLM `.str` accessor calls don't fail |
-| **Matplotlib `Agg` backend** | Set in `app.py` before any pyplot import so chart rendering is headless (no display required); figures returned as objects and rendered via `st.pyplot()` |
+| **SQL retry loop (3 attempts)** | LLM receives broken SQL + error message and fixes it automatically |
+| **LLM result truncation** | `format_result_for_prompt()` caps results at 200 rows before injection; appended note prevents LLM from overstating completeness |
+| **Structured answer format** | `formulate_answer.md` instructs four sections (Facts / Summary / Analysis / Suggestions); renders natively as Markdown |
+| **Prompt placeholder reference table** | Config page shows per-prompt placeholder table; `PROMPT_META` in `prompt_manager.py` is the single source of truth |
+| **Chart via `exec()`** | LLM generates matplotlib code executed in-process with `df`, `plt`, `pd`, `np`, `FuncFormatter`, `safe_pace_to_seconds` in scope |
+| **Chart code patching** | Generated code patched before exec to fix known LLM mistakes (e.g. `set_formatter` → `set_major_formatter`) |
+| **Datetime → string conversion** | `datetime64` columns converted to strings before charting so `.str` accessor calls don't fail |
+| **Matplotlib `Agg` backend** | Set in `app.py` before any pyplot import; headless rendering, figures via `st.pyplot()` |
 | **Emoji stripping** | String columns stripped of non-ASCII before charting to avoid matplotlib font warnings |
-| **Question as suptitle** | User question injected as bold title above chart so context is always visible |
-| **Password gate** | Optional `APP_PASSWORD` env var enables a simple login screen in the web UI; skipped if not set (suitable for local dev) |
-| **File logging** | Warnings and errors written to `app.log` with timestamps for debugging |
+| **Question as suptitle** | User question injected as bold chart title so context is always visible |
+| **Password gate** | Optional `APP_PASSWORD` env var enables a login screen; skipped when unset (local dev) |
+| **File logging** | Warnings and errors written to `app.log` with timestamps |
+| **`data.csv` baked into image** | No volume mount needed; deploy script handles updates via a new image build |
 | **CLI arg support** | `python -m src.query_assistant "question"` for scripting/testing |
-| **Python 3.9 compatibility** | `X \| Y` union type hints replaced with `Optional[X]` from `typing` |
 
 ---
 
 ## Known Issues / Future Work
-- [x] ~~Add Streamlit web UI (charts embedded in browser)~~
-- [x] ~~Add conversation history (multi-turn questions)~~
-- [x] ~~Model selector for switching LLMs at runtime~~
-- [x] ~~LLM result truncation (cap at 200 rows before prompt injection)~~
-- [x] ~~Structured answer format (Facts / Summary / Analysis / Suggestions)~~
-- [x] ~~Prompt placeholder reference table in Config UI~~
-- [x] ~~`src/ui_utils.py` shared UI utilities module~~
-- [x] ~~PDF export per answer~~
-- [x] ~~Business Glossary (domain terms injected into prompts)~~
-- [x] ~~`src/query_manager.py` audit (full load/save/revert/meta pattern)~~
-- [x] ~~Data Dictionary migration to Markdown format~~
-- [x] ~~SQL Browser page~~
-- [x] ~~Log Viewer page~~
-- [ ] Follow-up suggestions (AI-generated clickable questions after first answer)
-- [ ] Chat Mode (intent classification for conversational follow-ups)
-- [ ] Save chart images to disk as an option
-- [ ] Support multiple CSV/data files
+- [ ] Multi-page navigation with `st.navigation` / `st.Page()` (F01)
+- [ ] Dedicated login page (F02)
+- [ ] Searchable text viewer component for log and data dictionary (F09)
+- [ ] View/Edit tabs for Data Dictionary on Config page (F10)
+- [ ] ZIP file upload support (F12)
+- [ ] Material icons replacing emoji (F16)
+- [ ] Native `st.chat_input` prefill (F19)
+
+See `documentation/feature_list/OVERVIEW.md` for the full backlog with effort estimates and implementation order.
