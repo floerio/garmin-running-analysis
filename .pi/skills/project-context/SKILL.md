@@ -166,7 +166,7 @@ docker compose ps
 
 ## Coding Conventions
 
-- **Python 3.9 compatible** — use `Optional[X]` from `typing`, not `X | Y`
+- **Python 3.14** (local: `python3.14`, Docker: `python:3.14-slim`)
 - All shared logic lives in `src/core.py` — both CLI and web UI import it, no duplication
 - All LLM prompts are in `prompts/` as Markdown with `{placeholder}` syntax; **never hardcode prompts in Python**
 - User prompt/query overrides go to `prompts/user/` and `queries/user/` (gitignored) — **never modify originals**

@@ -70,24 +70,17 @@ with st.expander(f"**Data dictionary** — {dd_badge}", expanded=False):
                     st.rerun()
 ```
 
-### Changes to `pages/config.py` — current Data Dictionary editor
+### No other changes needed to `pages/config.py`
 
-The current implementation in `pages/config.py` loads the data dictionary as a Python dict via `yaml`, serialises it back to YAML, and shows that in a text area. This should be simplified to treat the file as plain text (same as the prompt and query editors), because:
+Our `pages/config.py` already uses plain-text handling for the Data Dictionary and Business Glossary
+(via `data_dictionary_manager.load()` which returns a string, loaded directly into `st.text_area`).
+There is no `yaml` import or `yaml.dump()` to remove.
 
-1. The `data_dictionary_manager.load()` already returns the file as a plain string.
-2. Round-tripping through `yaml.dump()` can lose comments, ordering, and formatting.
-3. The searchable viewer works with plain text, not dicts.
+The only change needed is to replace the current `st.text_area` editor content with the two-tab
+pattern shown above, and to add `from src.searchable_text import searchable_text` at the top.
 
-The simplified pattern (consistent with how prompts work):
-
-```python
-current_dd = st.session_state.get("data_dictionary", data_dictionary_manager.load())
-# current_dd is already a string — use it directly in st.text_area
-```
-
-Remove the `import yaml` and `yaml.dump()` code from `pages/config.py`.
-
-Also update `data_dictionary_manager.save_user()` to accept a plain string (it already does — no change needed).
+The `st.session_state.get("data_dictionary", ...)` pattern already works — no changes to that
+load path are needed.
 
 ## Notes
 - The key for each `searchable_text()` call must be unique per page. Use `"dd_viewer"` for the data dictionary and `"bg_viewer"` for the business glossary.

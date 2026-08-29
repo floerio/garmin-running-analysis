@@ -113,6 +113,10 @@ with st.sidebar:
         if not prompt_history:
             st.caption("No prompts yet.")
         else:
+            if st.button("🗑️ Clear history", use_container_width=True):
+                ui_utils.save_prompt_history([])
+                st.session_state.prompt_history = []
+                st.rerun()
             with st.container(height=300):
                 for i, p in enumerate(prompt_history):
                     if st.button(p, key=f"ph_{i}", use_container_width=True):

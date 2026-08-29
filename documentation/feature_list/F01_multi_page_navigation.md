@@ -80,7 +80,7 @@ import matplotlib
 matplotlib.use("Agg")
 
 import streamlit as st
-from src import core, prompt_manager, data_dictionary_manager, query_manager
+from src import core, prompt_manager, data_dictionary_manager, business_glossary_manager, query_manager
 
 st.set_page_config(page_title="OFL Running Analysis", page_icon=":material/analytics:", layout="wide")
 
@@ -99,7 +99,7 @@ if authenticated:
 
     @st.cache_resource(show_spinner="Loading models...")
     def load_models() -> list[str]:
-        return core.list_models()
+        return core.get_available_models()
 
     schema, schema_df = setup()
     available_models = load_models()
@@ -107,10 +107,14 @@ if authenticated:
     if "prompts" not in st.session_state:
         prompts = prompt_manager.load_all()
         prompts["data_dictionary"] = data_dictionary_manager.load()
+        prompts["business_glossary"] = business_glossary_manager.load()
         st.session_state["prompts"] = prompts
 
     if "data_dictionary" not in st.session_state:
         st.session_state["data_dictionary"] = data_dictionary_manager.load()
+
+    if "business_glossary" not in st.session_state:
+        st.session_state["business_glossary"] = business_glossary_manager.load()
 
     if "queries" not in st.session_state:
         st.session_state["queries"] = query_manager.load_all()
@@ -147,4 +151,4 @@ Streamlit's legacy multi-page system auto-discovers files in `pages/`. With `st.
 ## Notes
 - `st.cache_resource` objects (setup, load_models) live in `app.py` — they run once per server process, not per page navigation.
 - All pages access shared data via `st.session_state` — no imports from `app.py`.
-- The `list_models()` function needs to be added to `src/core.py` if not already present (check current `core.py` — it may be called `get_available_models()` currently).
+- In our repo the function is already called `get_available_models()` in `src/core.py` (not `list_models()` as in the reference). Use `core.get_available_models()` everywhere.

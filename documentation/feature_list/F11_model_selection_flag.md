@@ -30,44 +30,49 @@ Add this line directly after the existing `MODEL = ...` line.
 
 ### 2. Update `pages/config.py` — wrap the model selector
 
+Our repo uses `st.session_state.selected_model` (not a `core.MODEL` mutation) to track the active
+model. Keep that pattern — just guard the whole block with the flag:
+
 ```python
 from src import core
 
 if core.MODEL_SELECTION_POSSIBLE:
-    st.subheader("Model")
-    st.caption("Select the LLM model to use for all queries. The list is fetched from the provider on app startup.")
+    st.header("🤖 AI Model")
+    st.caption("Select the LLM to use for SQL generation and answering.")
 
-    available_models = st.session_state.get("available_models", [core.MODEL])
-    current_model = core.MODEL
-    default_index = available_models.index(current_model) if current_model in available_models else 0
+    if "selected_model" not in st.session_state:
+        st.session_state.selected_model = core.MODEL
 
-    selected_model = st.selectbox(
-        "Model",
-        options=available_models,
-        index=default_index,
-        label_visibility="collapsed",
+    available_models = fetch_models()  # existing @st.cache_data call already in config.py
+    default_idx = (
+        available_models.index(st.session_state.selected_model)
+        if st.session_state.selected_model in available_models
+        else 0
     )
-
-    if selected_model != current_model:
-        core.MODEL = selected_model
-        st.success(f"Model updated to **{selected_model}**")
+    st.session_state.selected_model = st.selectbox(
+        "Select the LLM to use for SQL generation and answering.",
+        options=available_models,
+        index=default_idx,
+    )
 
     st.markdown("---")
 ```
 
 When `MODEL_SELECTION_POSSIBLE` is False, this entire block is skipped.
 
-### 3. Update sidebar in `pages/chat.py`
+### 3. Update sidebar in `app.py`
 
-Currently `app.py` shows the model name in the sidebar. With `MODEL_SELECTION_POSSIBLE`, conditionally show it:
+Currently `app.py` always shows the model name in the sidebar. Guard it:
 
 ```python
 with st.sidebar:
     if core.MODEL_SELECTION_POSSIBLE:
-        st.caption(f"Current model: **{core.MODEL}**")
-    st.markdown("---")
+        st.markdown(f"**Model:** `{st.session_state.selected_model}`")
+        st.markdown("---")
     ...
 ```
+
+After F01 (st.navigation), the sidebar moves to `pages/chat.py` — apply the same guard there.
 
 ### 4. Update `.env` / documentation
 
@@ -82,4 +87,6 @@ Add the flag (commented out by default) to any `.env_example` or README:
 ## Notes
 - The flag is read once at module import time — changing it requires restarting the app.
 - When the flag is off, `core.MODEL` is still used for all LLM calls — only the UI is hidden.
-- The `load_models()` / `list_models()` function is still called at startup regardless of this flag (it's used to populate `available_models` in session state). This is fine — the startup cost is small and it keeps the code path consistent.
+- In our repo the model-fetch function is `get_available_models()` (not `list_models()`). No rename needed.
+- `get_available_models()` is still called at startup regardless of this flag — the cost is small and it keeps the code path consistent.
+- After F01 (st.navigation), the sidebar model label moves to `pages/chat.py`.
