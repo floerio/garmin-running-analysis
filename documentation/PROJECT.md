@@ -82,6 +82,7 @@ OPENAI_API_KEY=<your-key>
 OPENAI_BASE_URL=https://api.mistral.ai/v1
 OPENAI_MODEL=mistral-medium-latest
 APP_PASSWORD=<your-password>   # If set, enables a simple password gate
+# MODEL_SELECTION_POSSIBLE=true  # If set to true, shows model selector on Config page
 ```
 
 `OPENAI_BASE_URL` must point to an OpenAI-compatible API. The app uses the Mistral API directly.
@@ -91,8 +92,9 @@ Any OpenAI-compatible provider works — just change `OPENAI_BASE_URL` and `OPEN
 ```python
 CSV_FILE = "data.csv"
 PARQUET_FILE = "data.parquet"
-MODEL = os.getenv("OPENAI_MODEL", "gpt-4o")  # fallback if env not set
-LLM_RESULT_ROW_LIMIT = 200                    # max rows passed to the LLM in prompts
+MODEL = os.getenv("OPENAI_MODEL", "gpt-4o")           # fallback if env not set
+MODEL_SELECTION_POSSIBLE = os.getenv("MODEL_SELECTION_POSSIBLE", "").strip().lower() == "true"
+LLM_RESULT_ROW_LIMIT = 200                             # max rows passed to the LLM in prompts
 ```
 
 ---

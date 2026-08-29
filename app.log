@@ -542,3 +542,26 @@ LINE 1: ... data WHERE "Activity Type" = 'Running' AND strftime("Date", "%Y-%m")
                                                                         ^
 SQL:
 SELECT * FROM data WHERE "Activity Type" = 'Running' AND strftime("Date", "%Y-%m") = '2025-05'
+2026-08-29 17:45:50 [WARNING] SQL error (attempt 1/3): Binder Error: Referenced column "%Y" not found in FROM clause!
+Candidate bindings: "Activity Type"
+
+LINE 1: SELECT DISTINCT strftime("%Y", "Date") AS year FROM data ORDER BY year;
+                                 ^
+SQL:
+SELECT DISTINCT strftime("%Y", "Date") AS year FROM data ORDER BY year;
+2026-08-29 17:45:50 [WARNING] SQL error (attempt 2/3): Binder Error: Could not choose a best candidate function for the function call "strftime(STRING_LITERAL, STRING_LITERAL)". In order to select one, please add explicit type casts.
+	Candidate functions:
+	strftime(TIMESTAMP, VARCHAR) -> VARCHAR
+	strftime(TIMESTAMP_NS, VARCHAR) -> VARCHAR
+	strftime(VARCHAR, DATE) -> VARCHAR
+	strftime(VARCHAR, TIMESTAMP) -> VARCHAR
+	strftime(VARCHAR, TIMESTAMP_NS) -> VARCHAR
+	strftime(TIMESTAMP WITH TIME ZONE, VARCHAR) -> VARCHAR
+	strftime(VARCHAR, TIMESTAMP WITH TIME ZONE) -> VARCHAR
+	strftime(DATE, VARCHAR) -> VARCHAR
+
+
+LINE 1: SELECT DISTINCT strftime('Date', '%Y') AS year FROM data ORDER BY year;
+                        ^
+SQL:
+SELECT DISTINCT strftime('Date', '%Y') AS year FROM data ORDER BY year;

@@ -48,25 +48,26 @@ st.title("⚙️ Configuration")
 st.markdown("Configure the AI model and edit prompts used by the assistant.")
 
 # ── Model selector ───────────────────────────────────────────────────────────
-st.header("🤖 AI Model")
-
 @st.cache_data(show_spinner=False)
 def fetch_models():
     return core.get_available_models()
 
-available_models = fetch_models()
-
 if "selected_model" not in st.session_state:
     st.session_state.selected_model = core.MODEL
 
-default_idx = available_models.index(st.session_state.selected_model) if st.session_state.selected_model in available_models else 0
-st.session_state.selected_model = st.selectbox(
-    "Select the LLM to use for SQL generation and answering.",
-    options=available_models,
-    index=default_idx,
-)
+if core.MODEL_SELECTION_POSSIBLE:
+    st.header("🤖 AI Model")
+    st.caption("Select the LLM to use for SQL generation and answering.")
 
-st.markdown("---")
+    available_models = fetch_models()
+    default_idx = available_models.index(st.session_state.selected_model) if st.session_state.selected_model in available_models else 0
+    st.session_state.selected_model = st.selectbox(
+        "Select the LLM to use for SQL generation and answering.",
+        options=available_models,
+        index=default_idx,
+    )
+
+    st.markdown("---")
 
 # ── Chart generation ────────────────────────────────────────────────────
 st.header("📊 Chart Generation")

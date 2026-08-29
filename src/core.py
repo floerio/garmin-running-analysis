@@ -37,6 +37,7 @@ client = OpenAI(
 CSV_FILE = "data.csv"
 PARQUET_FILE = "data.parquet"
 MODEL = os.getenv("OPENAI_MODEL", "gpt-4o")
+MODEL_SELECTION_POSSIBLE = os.getenv("MODEL_SELECTION_POSSIBLE", "").strip().lower() == "true"
 
 LLM_RESULT_ROW_LIMIT = 200
 

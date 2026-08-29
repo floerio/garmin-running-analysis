@@ -79,9 +79,10 @@ if "selected_model" not in st.session_state:
 with st.sidebar:
     st.header("Settings")
     
-    # Show currently selected model at the top
-    st.markdown(f"**Model:** `{st.session_state.selected_model}`")
-    st.markdown("---")
+    # Show currently selected model at the top (only when model selection is enabled)
+    if core.MODEL_SELECTION_POSSIBLE:
+        st.markdown(f"**Model:** `{st.session_state.selected_model}`")
+        st.markdown("---")
 
     # Note: Model selector, Data upload, Data download, and chart toggle are on the Config page
     if st.button("🗑️ Clear conversation"):
