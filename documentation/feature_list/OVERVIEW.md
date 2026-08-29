@@ -37,7 +37,7 @@ All source code, logic, and context needed for implementation is embedded in eac
 | 13 | Automatic CSV backup on upload | ~~F13~~ | — | 🚫 | **Dropped.** This project uses `merge_data()` (incremental merge + dedup) rather than full replacement. The reference project's replace+backup strategy does not apply here. |
 | 14 | `format_result_for_prompt()` with truncation | [F14_result_truncation.md](F14_result_truncation.md) | Small | ✅ | `format_result_for_prompt()` in `src/core.py` with `LLM_RESULT_ROW_LIMIT = 200` and a truncation note appended to the prompt. Used in all LLM calls. |
 | 15 | Shared UI utilities module | [F15_ui_utils_module.md](F15_ui_utils_module.md) | Small | ✅ | `src/ui_utils.py` exists and is imported by both `app.py` and `pages/config.py`. Contains: prompt history, password gate, PDF export. |
-| 16 | Material icons and visual polish | [F16_material_icons.md](F16_material_icons.md) | Small | ❌ | All icons use emoji (🗑️, 📊, ⚙️, etc.). No `:material/icon_name:` syntax anywhere. |
+| 16 | Material icons and visual polish | [F16_material_icons.md](F16_material_icons.md) | Small | ✅ | All emoji icons replaced with `:material/icon_name:` syntax across `app.py`, `pages/config.py`, `pages/sql_browser.py`, `pages/log.py`. `st.header` → `st.subheader` on Config page. `use_container_width=True` → `width="stretch"`. Running indicator hidden. |
 | 17 | `.streamlit/config.toml` upload size | [F17_streamlit_config.md](F17_streamlit_config.md) | Trivial | ✅ | `.streamlit/config.toml` created with `maxUploadSize = 2048`. |
 | 18 | "Clear history" button in prompt history | [F18_clear_prompt_history.md](F18_clear_prompt_history.md) | Trivial | ✅ | 🗑️ Clear history button added to prompt history expander in `app.py`. |
 | 19 | Direct `st.chat_input` prefill | [F19_chat_input_prefill.md](F19_chat_input_prefill.md) | Small | ❌ | Still uses the `prompt_prefill` session state approach: `st.chat_input` is replaced by a `st.text_input + Run button` row when a prefill is set. The native `st.chat_input` key-injection approach is not implemented. |
@@ -48,19 +48,18 @@ All source code, logic, and context needed for implementation is embedded in eac
 
 | Status | Count | Features |
 |--------|-------|---------|
-| ✅ Fully implemented | 12 | F03, F04, F05, F06, F07, F08, F11, F12, F14, F15, F17, F18 |
+| ✅ Fully implemented | 13 | F03, F04, F05, F06, F07, F08, F11, F12, F14, F15, F16, F17, F18 |
 | 🚫 Dropped | 1 | F13 (not applicable to this project) |
-| ❌ Not implemented | 7 | F01, F02, F09, F10, F16, F19 |
+| ❌ Not implemented | 6 | F01, F02, F09, F10, F19 |
 
 ---
 
 ## Recommended implementation order (respects dependencies)
 
 ```
-F16 → F19 → F10 → F09 → F02 → F01
+F19 → F10 → F09 → F02 → F01
 ```
 
-- **F16** (small, no deps) — material icons (can be done any time)
 - **F19** (small, no deps) — better chat_input prefill UX
 - **F10** (small, no deps) — View/Edit tabs for data dictionary
 - **F09** (medium, no deps) — searchable text viewer (improves F10 and log page)

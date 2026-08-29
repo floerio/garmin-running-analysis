@@ -18,7 +18,8 @@ from src import query_manager
 from src import ui_utils
 
 
-st.set_page_config(page_title="AI Data Assistant", page_icon="📊", layout="wide")
+st.set_page_config(page_title="AI Data Assistant", page_icon=":material/analytics:", layout="wide")
+st.html("<style>[data-testid='stStatusWidget'] { display: none; }</style>")
 
 
 # ── Prompt management ───────────────────────────────────────────────────────
@@ -52,7 +53,7 @@ schema, schema_df = setup()
 st.session_state["schema"] = schema
 st.session_state["schema_df"] = schema_df
 
-st.title("📊 AI Data Assistant")
+st.title(":material/analytics: OFL Running Analysis")
 st.caption("Ask questions about the running data in plain English.")
 
 if "history" not in st.session_state:
@@ -85,36 +86,34 @@ with st.sidebar:
         st.markdown("---")
 
     # Note: Model selector, Data upload, Data download, and chart toggle are on the Config page
-    if st.button("🗑️ Clear conversation"):
+    if st.button(":material/delete_sweep: Clear conversation"):
         st.session_state.history = []
         st.session_state.suggestions = []
         st.rerun()
 
     # Chat Mode status indicator
     if st.session_state.chat_mode:
-        st.markdown("💬 **Chat Mode** `ON`")
+        st.markdown(":material/chat: **Chat Mode** `ON`")
     else:
-        st.markdown("⚪ **Chat Mode** `OFF`")
-    st.markdown("---")
+        st.markdown(":material/chat: **Chat Mode** `OFF`")
 
     # ── Pre-defined queries ────────────────────────────────────
     queries = st.session_state.queries
-    with st.expander("Pre-defined queries", expanded=False):
+    with st.expander(":material/star: Pre-defined queries", expanded=False):
         for name in query_manager.QUERY_NAMES:
             query_text = queries.get(name, query_manager.get(name))
             if st.button(query_text, key=f"query_{name}", use_container_width=True):
                 st.session_state.prompt_prefill = query_text
                 st.rerun()
 
-    st.markdown("---")
 
     # ── Prompt history ────────────────────────────────────
     prompt_history = st.session_state.prompt_history
-    with st.expander(f"Prompt history ({len(prompt_history)})", expanded=False):
+    with st.expander(f":material/history: Prompt history ({len(prompt_history)})", expanded=False):
         if not prompt_history:
             st.caption("No prompts yet.")
         else:
-            if st.button("🗑️ Clear history", use_container_width=True):
+            if st.button(":material/delete_sweep: Clear history", width="stretch"):
                 ui_utils.save_prompt_history([])
                 st.session_state.prompt_history = []
                 st.rerun()
@@ -124,8 +123,7 @@ with st.sidebar:
                         st.session_state.prompt_prefill = p
                         st.rerun()
 
-    st.markdown("---")
-    with st.expander("Schema"):
+    with st.expander(":material/table: Schema"):
         st.dataframe(
             schema_df,
             hide_index=True,
@@ -144,7 +142,7 @@ def _render_chart_button(idx: int):
     elif item.get("chart_on_demand"):
         col_btn, col_hint = st.columns([2, 5])
         with col_btn:
-            clicked = st.button("📊 Generate chart", key=f"chart_btn_{idx}", use_container_width=True)
+            clicked = st.button(":material/bar_chart: Generate chart", key=f"chart_btn_{idx}", width="stretch")
         with col_hint:
             st.caption("Auto-selects chart type · bar charts include a trend line for time series")
         if clicked:
@@ -173,12 +171,12 @@ for i, item in enumerate(st.session_state.history):
             if not item["df"].empty:
                 st.dataframe(item["df"], width="stretch")
             _render_chart_button(i)
-            with st.expander("SQL", expanded=False):
+            with st.expander(":material/code: SQL", expanded=False):
                 st.code(item["final_sql"], language="sql")
             try:
                 filename, content_pdf = ui_utils.build_pdf_export(item)
                 st.download_button(
-                    label="📄 Export as PDF",
+                    label=":material/picture_as_pdf: Export as PDF",
                     data=content_pdf,
                     file_name=filename,
                     mime="application/pdf",
@@ -193,7 +191,7 @@ for i, item in enumerate(st.session_state.history):
 
     # Show follow-up suggestions below the last answer
     if i == is_last_idx and st.session_state.suggestions:
-        st.markdown("**💡 Follow-up suggestions:**")
+        st.markdown("**:material/lightbulb: Suggested follow-up questions:**")
         for j, suggestion in enumerate(st.session_state.suggestions):
             if st.button(suggestion, key=f"suggestion_{i}_{j}"):
                 st.session_state.prompt_prefill = suggestion
@@ -333,7 +331,7 @@ if question:
                 new_idx = len(st.session_state.history)
                 col_btn, col_hint = st.columns([2, 5])
                 with col_btn:
-                    clicked = st.button("📊 Generate chart", key=f"chart_btn_{new_idx}", use_container_width=True)
+                    clicked = st.button(":material/bar_chart: Generate chart", key=f"chart_btn_{new_idx}", width="stretch")
                 with col_hint:
                     st.caption("Auto-selects chart type · bar charts include a trend line for time series")
                 if clicked:
@@ -349,7 +347,7 @@ if question:
                         else:
                             st.info("The data doesn't lend itself to a chart.")
                             chart_on_demand = False
-            with st.expander("SQL", expanded=False):
+            with st.expander(":material/code: SQL", expanded=False):
                 st.code(final_sql, language="sql")
 
         ui_utils.add_to_prompt_history(question)

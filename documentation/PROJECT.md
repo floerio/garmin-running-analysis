@@ -319,7 +319,6 @@ All LLM prompts are externalized into Markdown files for runtime editing.
 - [ ] Dedicated login page (F02)
 - [ ] Searchable text viewer component for log and data dictionary (F09)
 - [ ] View/Edit tabs for Data Dictionary on Config page (F10)
-- [ ] Material icons replacing emoji (F16)
 - [ ] Native `st.chat_input` prefill (F19)
 
 See `documentation/feature_list/OVERVIEW.md` for the full backlog with effort estimates and implementation order.

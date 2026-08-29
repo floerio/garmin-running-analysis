@@ -18,7 +18,7 @@ from src import ui_utils
 
 logger = logging.getLogger(__name__)
 
-st.set_page_config(page_title="Configuration", page_icon="⚙️")
+st.set_page_config(page_title="Configuration", page_icon=":material/settings:")
 
 # ── Load prompts, queries, and data dictionary at startup ──────────────────
 if "prompts" not in st.session_state:
@@ -44,7 +44,7 @@ if not ui_utils.check_password():
     st.stop()
 
 
-st.title("⚙️ Configuration")
+st.title(":material/settings: Configuration")
 st.markdown("Configure the AI model and edit prompts used by the assistant.")
 
 # ── Model selector ───────────────────────────────────────────────────────────
@@ -56,7 +56,7 @@ if "selected_model" not in st.session_state:
     st.session_state.selected_model = core.MODEL
 
 if core.MODEL_SELECTION_POSSIBLE:
-    st.header("🤖 AI Model")
+    st.subheader("Model")
     st.caption("Select the LLM to use for SQL generation and answering.")
 
     available_models = fetch_models()
@@ -70,10 +70,10 @@ if core.MODEL_SELECTION_POSSIBLE:
     st.markdown("---")
 
 # ── Chart generation ────────────────────────────────────────────────────
-st.header("📊 Chart Generation")
+st.subheader("Chart Generation")
 st.caption(
     "When enabled, a chart is automatically generated after each answer. "
-    "When disabled, a ‘📊 Generate chart’ button appears on the chat page so you can trigger it on demand."
+    "When disabled, a ':material/bar_chart: Generate chart' button appears on the chat page so you can trigger it on demand."
 )
 st.session_state.setdefault("generate_chart", False)
 st.session_state.generate_chart = st.toggle(
@@ -84,7 +84,7 @@ st.session_state.generate_chart = st.toggle(
 st.markdown("---")
 
 # ── Follow-up Suggestions ────────────────────────────────────────
-st.header("💡 Follow-up Suggestions")
+st.subheader("Follow-up Suggestions")
 st.caption(
     "When enabled, the AI generates 5 clickable follow-up questions after each answer. "
     "Click any suggestion to pre-fill the chat input."
@@ -98,7 +98,7 @@ st.session_state.show_suggestions = st.toggle(
 st.markdown("---")
 
 # ── Chat Mode ───────────────────────────────────────────────────
-st.header("💬 Chat Mode")
+st.subheader("Chat Mode")
 st.caption(
     "When enabled, the AI classifies each question as a new data query or a follow-up. "
     'Follow-up questions (e.g. "why is that?", "explain this") are answered conversationally '
@@ -110,14 +110,14 @@ st.session_state.chat_mode = st.toggle(
     value=st.session_state.chat_mode,
 )
 if st.session_state.chat_mode:
-    st.success("💬 Chat Mode is **ON** — follow-up questions skip the SQL pipeline")
+    st.success(":material/chat: Chat Mode is **ON** — follow-up questions skip the SQL pipeline")
 else:
-    st.info("⚪ Chat Mode is **OFF** — every question runs a full SQL query")
+    st.info(":material/chat: Chat Mode is **OFF** — every question runs a full SQL query")
 
 st.markdown("---")
 
 # ── Data Management ───────────────────────────────────────────────────────
-st.header("📁 Data Management")
+st.subheader("Data Upload")
 
 col_upload, col_download = st.columns(2)
 
@@ -173,7 +173,7 @@ with col_upload:
             st.success(message)
 
 with col_download:
-    if st.button("📥 Download Current Data", use_container_width=True):
+    if st.button(":material/download: Download current data", width="stretch"):
         with open(core.CSV_FILE, "rb") as f:
             st.download_button(
                 label="Download data.csv",
@@ -185,7 +185,7 @@ with col_download:
 st.markdown("---")
 
 # ── Prompt editor ────────────────────────────────────────────────────────────
-st.header("📝 Prompt Configuration")
+st.subheader("Prompts")
 st.caption(
     "Edit the prompts used by the AI. Changes take effect immediately and are saved to "
     "`prompts/user/`. The original files in `prompts/` are never modified. "
@@ -198,7 +198,7 @@ for name in prompt_manager.PROMPT_NAMES:
     meta = prompt_manager.PROMPT_META[name]
     modified = prompt_manager.is_modified(name)
 
-    badge = "📝 **Modified**" if modified else "✅ Original"
+    badge = ":material/edit: **Modified**" if modified else ":material/check_circle: Original"
     with st.expander(f"**{meta['title']}** — {badge}", expanded=False):
         st.caption(meta["description"])
 
@@ -237,7 +237,7 @@ for name in prompt_manager.PROMPT_NAMES:
         col_save, col_revert, _ = st.columns([1, 1, 4])
 
         with col_save:
-            if st.button("Save", key=f"save_{name}", use_container_width=True):
+            if st.button(":material/save: Save", key=f"save_{name}", width="stretch"):
                 prompt_manager.save_user(name, edited_text)
                 st.session_state["prompts"] = prompt_manager.load_all()
                 st.success("Saved.")
@@ -246,9 +246,9 @@ for name in prompt_manager.PROMPT_NAMES:
         with col_revert:
             if modified:
                 if st.button(
-                    "Revert",
+                    ":material/restart_alt: Revert to original",
                     key=f"revert_{name}",
-                    use_container_width=True,
+                    width="stretch",
                 ):
                     prompt_manager.revert(name)
                     st.session_state["prompts"] = prompt_manager.load_all()
@@ -258,7 +258,7 @@ for name in prompt_manager.PROMPT_NAMES:
 st.markdown("---")
 
 # ── Query editor ─────────────────────────────────────────────────────────────
-st.header("🔍 Pre-defined Queries")
+st.subheader("Pre-defined Queries")
 st.caption(
     "Edit the pre-defined queries. Changes take effect immediately and are saved to "
     "`queries/user/`. The original files in `queries/default_queries/` are never modified. "
@@ -271,7 +271,7 @@ for name in query_manager.QUERY_NAMES:
     meta = query_manager.QUERY_META[name]
     modified = query_manager.is_modified(name)
 
-    badge = "📝 **Modified**" if modified else "✅ Original"
+    badge = ":material/edit: **Modified**" if modified else ":material/check_circle: Original"
     with st.expander(f"**{meta['title']}** — {badge}", expanded=False):
         st.caption(meta["description"])
 
@@ -287,7 +287,7 @@ for name in query_manager.QUERY_NAMES:
         col_save, col_revert, _ = st.columns([1, 1, 4])
 
         with col_save:
-            if st.button("Save", key=f"save_query_{name}", use_container_width=True):
+            if st.button(":material/save: Save", key=f"save_query_{name}", width="stretch"):
                 query_manager.save_user(name, edited_text)
                 st.session_state["queries"] = query_manager.load_all()
                 st.success("Saved.")
@@ -296,9 +296,9 @@ for name in query_manager.QUERY_NAMES:
         with col_revert:
             if modified:
                 if st.button(
-                    "Revert",
+                    ":material/restart_alt: Revert to original",
                     key=f"revert_query_{name}",
-                    use_container_width=True,
+                    width="stretch",
                 ):
                     query_manager.revert(name)
                     st.session_state["queries"] = query_manager.load_all()
@@ -309,9 +309,9 @@ st.markdown("---")
 
 # ── Data Dictionary editor ───────────────────────────────────────────────────
 dd_modified = data_dictionary_manager.is_modified()
-dd_badge = "📝 **Modified**" if dd_modified else "✅ Original"
+dd_badge = ":material/edit: **Modified**" if dd_modified else ":material/check_circle: Original"
 
-st.header(f"📝 Data Dictionary — {dd_badge}")
+st.subheader("Data Dictionary")
 st.caption(
     "Describes each column in plain English. Injected into all LLM prompts as `{data_dictionary}` "
     "so the AI understands ambiguous column names, units, and quirks. "
@@ -333,7 +333,7 @@ edited_dd = st.text_area(
 col_save, col_revert, _ = st.columns([1, 1, 4])
 
 with col_save:
-    if st.button("Save", key="save_data_dict", use_container_width=True):
+    if st.button(":material/save: Save", key="save_data_dict", width="stretch"):
         data_dictionary_manager.save_user(edited_dd)
         # Re-inject into prompts session state so it takes effect immediately
         prompts = get_prompts()
@@ -344,7 +344,7 @@ with col_save:
 
 with col_revert:
     if dd_modified:
-        if st.button("Revert", key="revert_data_dict", use_container_width=True):
+        if st.button(":material/restart_alt: Revert to original", key="revert_data_dict", width="stretch"):
             data_dictionary_manager.revert()
             prompts = get_prompts()
             prompts["data_dictionary"] = data_dictionary_manager.load()
@@ -356,9 +356,9 @@ st.markdown("---")
 
 # ── Business Glossary editor ─────────────────────────────────────────────────
 bg_modified = business_glossary_manager.is_modified()
-bg_badge = "📝 **Modified**" if bg_modified else "✅ Original"
+bg_badge = ":material/edit: **Modified**" if bg_modified else ":material/check_circle: Original"
 
-st.header(f"📖 Business Glossary — {bg_badge}")
+st.subheader("Business Glossary")
 st.caption(
     "Defines running-specific terms, Garmin metric names, and common phrasings. "
     "Injected into SQL generation and answer formulation prompts as `{business_glossary}` "
@@ -381,7 +381,7 @@ edited_bg = st.text_area(
 col_save, col_revert, _ = st.columns([1, 1, 4])
 
 with col_save:
-    if st.button("Save", key="save_business_glossary", use_container_width=True):
+    if st.button(":material/save: Save", key="save_business_glossary", width="stretch"):
         business_glossary_manager.save_user(edited_bg)
         prompts = get_prompts()
         prompts["business_glossary"] = business_glossary_manager.load()
@@ -391,7 +391,7 @@ with col_save:
 
 with col_revert:
     if bg_modified:
-        if st.button("Revert", key="revert_business_glossary", use_container_width=True):
+        if st.button(":material/restart_alt: Revert to original", key="revert_business_glossary", width="stretch"):
             business_glossary_manager.revert()
             prompts = get_prompts()
             prompts["business_glossary"] = business_glossary_manager.load()

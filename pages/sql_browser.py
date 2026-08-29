@@ -7,17 +7,17 @@ import streamlit as st
 from src import core
 from src import ui_utils
 
-st.set_page_config(page_title="SQL Browser", page_icon="🔍", layout="wide")
+st.set_page_config(page_title="SQL Browser", page_icon=":material/manage_search:", layout="wide")
 
 if not ui_utils.check_password():
     st.stop()
 
-st.title("🔍 SQL Browser")
+st.title(":material/manage_search: SQL Browser")
 st.caption("Run SQL directly against `data.parquet`. The table is registered as `data`.")
 
 # ── Sidebar: schema + sample queries ─────────────────────────────────────────
 with st.sidebar:
-    st.markdown("### 📋 Schema")
+    st.markdown("### :material/table: Schema")
     schema_df = st.session_state.get("schema_df")
     if schema_df is not None:
         st.dataframe(
@@ -33,7 +33,7 @@ with st.sidebar:
         st.caption("Schema not loaded — open the main page first.")
 
     st.markdown("---")
-    st.markdown("### 💡 Sample queries")
+    st.markdown("### :material/lightbulb: Sample queries")
 
     SAMPLES = [
         "SELECT * FROM data LIMIT 100",
@@ -63,9 +63,9 @@ sql = st.text_area(
 
 col_run, col_clear, _ = st.columns([1, 1, 5])
 with col_run:
-    run = st.button("▶️ Run", type="primary", use_container_width=True)
+    run = st.button(":material/play_arrow: Run", type="primary", width="stretch")
 with col_clear:
-    if st.button("✖️ Clear", use_container_width=True):
+    if st.button(":material/close: Clear", width="stretch"):
         st.session_state["sql_browser_query"] = ""
         st.rerun()
 
@@ -87,7 +87,7 @@ if run and sql.strip():
 
         csv_bytes = df.to_csv(index=False).encode("utf-8")
         st.download_button(
-            label="⬇️ Download as CSV",
+            label=":material/download: Download as CSV",
             data=csv_bytes,
             file_name="query_result.csv",
             mime="text/csv",

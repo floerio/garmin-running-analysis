@@ -8,24 +8,24 @@ import streamlit as st
 
 from src import ui_utils
 
-st.set_page_config(page_title="App Log", page_icon="📋")
+st.set_page_config(page_title="App Log", page_icon=":material/article:")
 
 if not ui_utils.check_password():
     st.stop()
 
 LOG_FILE = "app.log"
 
-st.title("📋 App Log")
+st.title(":material/article: App Log")
 st.caption("Live view of `app.log`. Most recent entries at the top.")
 
 col_refresh, col_clear, _ = st.columns([1, 1, 6])
 
 with col_refresh:
-    if st.button("🔄 Refresh", use_container_width=True):
+    if st.button(":material/refresh: Refresh", width="stretch"):
         st.rerun()
 
 with col_clear:
-    if st.button("🗑️ Clear log", use_container_width=True):
+    if st.button(":material/delete: Clear log", width="stretch"):
         try:
             open(LOG_FILE, "w").close()
             st.success("Log cleared.")
