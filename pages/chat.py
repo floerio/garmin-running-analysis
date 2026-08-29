@@ -40,17 +40,18 @@ with st.sidebar:
 
     if core.MODEL_SELECTION_POSSIBLE:
         st.markdown(f"**Model:** `{st.session_state.selected_model}`")
-        st.markdown("---")
-
-    if st.button(":material/delete_sweep: Clear conversation"):
-        st.session_state.history = []
-        st.session_state.suggestions = []
-        st.rerun()
 
     if st.session_state.chat_mode:
         st.markdown(":material/chat: **Chat Mode** `ON`")
     else:
         st.markdown(":material/chat: **Chat Mode** `OFF`")
+
+    st.markdown("---")
+
+    if st.button(":material/delete_sweep: Clear conversation"):
+        st.session_state.history = []
+        st.session_state.suggestions = []
+        st.rerun()
 
     queries = st.session_state.queries
     with st.expander(":material/star: Pre-defined queries", expanded=False):

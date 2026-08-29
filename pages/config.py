@@ -48,14 +48,13 @@ if "selected_model" not in st.session_state:
 
 if core.MODEL_SELECTION_POSSIBLE:
     st.subheader("Model")
-    st.caption("Select the LLM to use for SQL generation and answering.")
-
     available_models = fetch_models()
     default_idx = available_models.index(st.session_state.selected_model) if st.session_state.selected_model in available_models else 0
     st.session_state.selected_model = st.selectbox(
         "Select the LLM to use for SQL generation and answering.",
         options=available_models,
         index=default_idx,
+        label_visibility="collapsed",
     )
 
     st.markdown("---")
