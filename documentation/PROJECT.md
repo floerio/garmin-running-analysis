@@ -19,10 +19,12 @@ garmin-running-analysis/
 ├── requirements.txt              # Python dependencies
 ├── data.csv                      # Source data (Garmin running activities export)
 ├── data.parquet                  # Auto-generated from data.csv (faster queries)
-├── app.py                        # Streamlit web UI (main chat interface)
+├── app.py                        # Thin orchestrator: auth, startup cache, st.navigation()
 ├── pages/
+│   ├── chat.py                   # Main chat UI (all conversation logic)
 │   ├── config.py                 # Configuration page (model, data upload/download, prompts, queries)
 │   ├── log.py                    # Log viewer page (level filter, refresh, clear)
+│   ├── login.py                  # Login page (served when unauthenticated, nav bar hidden)
 │   └── sql_browser.py            # SQL Browser page (editor, sample queries, schema sidebar, CSV download)
 ├── src/
 │   ├── __init__.py
@@ -163,10 +165,11 @@ Opens in the browser at `http://localhost:8501`. Supports:
 
 | Page | File | Description |
 |------|------|-------------|
-| **Chat** | `app.py` | Main chat interface |
+| **Chat** | `pages/chat.py` | Main chat interface |
 | **Config** | `pages/config.py` | Model selector (when enabled), data upload/download, prompt editor, query editor, data dictionary editor, business glossary editor, chart toggle, chat mode toggle, follow-up suggestions toggle |
 | **SQL Browser** | `pages/sql_browser.py` | Write and run DuckDB SQL directly; schema sidebar; sample queries; CSV download |
 | **Log** | `pages/log.py` | View `app.log` with level filtering, refresh, and clear |
+| **Login** | `pages/login.py` | Password entry; only served when `APP_PASSWORD` is set and user is unauthenticated |
 
 ### Model Selector
 The model selector on the Config page is controlled by the `MODEL_SELECTION_POSSIBLE` environment variable:
@@ -317,7 +320,6 @@ All LLM prompts are externalized into Markdown files for runtime editing.
 ---
 
 ## Known Issues / Future Work
-- [ ] Multi-page navigation with `st.navigation` / `st.Page()` (F01)
-- [ ] Dedicated login page (F02)
+- [ ] All features from the backlog are now implemented.
 
 See `documentation/feature_list/OVERVIEW.md` for the full backlog with effort estimates and implementation order.

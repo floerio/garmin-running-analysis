@@ -1,10 +1,4 @@
-"""Configuration page for AI Data Assistant.
-
-This page allows users to:
-- Select the AI model
-- Upload/Download data
-- Edit prompts at runtime
-"""
+"""Configuration page for Garmin Running Analysis."""
 import os
 import logging
 import streamlit as st
@@ -14,12 +8,10 @@ from src import prompt_manager
 from src import query_manager
 from src import data_dictionary_manager
 from src import business_glossary_manager
-from src import ui_utils
 from src.searchable_text import searchable_text
 
 logger = logging.getLogger(__name__)
 
-st.set_page_config(page_title="Configuration", page_icon=":material/settings:")
 
 # ── Load prompts, queries, and data dictionary at startup ──────────────────
 if "prompts" not in st.session_state:
@@ -41,8 +33,6 @@ def get_queries():
     return st.session_state.get("queries", query_manager.load_all())
 
 
-if not ui_utils.check_password():
-    st.stop()
 
 
 st.title(":material/settings: Configuration")

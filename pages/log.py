@@ -1,17 +1,10 @@
-"""Log Viewer page for AI Data Assistant.
+"""Log Viewer page for Garmin Running Analysis.
 
 Live view of app.log with level filtering, refresh, and clear.
 """
 import os
 from typing import Optional
 import streamlit as st
-
-from src import ui_utils
-
-st.set_page_config(page_title="App Log", page_icon=":material/article:")
-
-if not ui_utils.check_password():
-    st.stop()
 
 LOG_FILE = "app.log"
 

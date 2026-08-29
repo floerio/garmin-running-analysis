@@ -167,10 +167,12 @@ See [documentation/DEPLOYMENT.md](documentation/DEPLOYMENT.md) for the full setu
 
 ```
 garmin-running-analysis/
-├── app.py                        # Streamlit web UI (main chat interface)
+├── app.py                        # Thin orchestrator: auth, startup cache, st.navigation()
 ├── pages/
+│   ├── chat.py                   # Main chat UI
 │   ├── config.py                 # Config page (model, prompts, queries, data, glossary)
 │   ├── log.py                    # Log viewer page
+│   ├── login.py                  # Login page (when APP_PASSWORD is set)
 │   └── sql_browser.py            # SQL Browser page
 ├── src/
 │   ├── core.py                   # Shared logic: DuckDB, LLM calls, chart rendering

@@ -20,7 +20,7 @@ A personal AI-powered data assistant for Garmin running data, built by Oliver Fl
 
 | Layer | Technology |
 |---|---|
-| UI | Streamlit (`app.py` + `pages/config.py`, `pages/log.py`, `pages/sql_browser.py`) |
+| UI | Streamlit (`app.py` orchestrator + `pages/chat.py`, `pages/config.py`, `pages/log.py`, `pages/sql_browser.py`, `pages/login.py`) |
 | Query engine | DuckDB (queries `data.parquet`) |
 | LLM | OpenAI-compatible API (default: Mistral via `https://api.mistral.ai/v1`) |
 | Charts | matplotlib (`exec()`-based, headless `Agg` backend) |
@@ -33,10 +33,12 @@ A personal AI-powered data assistant for Garmin running data, built by Oliver Fl
 
 ```
 ofl-running-analysis/
-├── app.py                    # Streamlit main chat UI (password gate, conversation history, chart toggle)
+├── app.py                    # Thin orchestrator: auth check, startup cache, st.navigation()
 ├── pages/
-│   ├── config.py             # Config page: model selector (flag-gated), data upload/download, prompt & query editor, data dictionary, business glossary, chat mode toggle, follow-up toggle
+│   ├── chat.py               # Main chat UI (all conversation logic)
+│   ├── config.py             # Config page: model selector, data upload/download, prompt & query editor
 │   ├── log.py                # Log viewer page (level filter, refresh, clear)
+│   ├── login.py              # Login page (served when APP_PASSWORD is set and user is unauthenticated)
 │   └── sql_browser.py        # SQL Browser page (editor, sample queries, schema sidebar, CSV download)
 ├── src/
 │   ├── core.py               # ALL shared logic: DuckDB, LLM calls, chart rendering

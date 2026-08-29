@@ -1,16 +1,10 @@
-"""SQL Browser page for AI Data Assistant.
+"""SQL Browser page for Garmin Running Analysis.
 
 Run SQL directly against data.parquet. The table is registered as `data`.
 """
 import streamlit as st
 
 from src import core
-from src import ui_utils
-
-st.set_page_config(page_title="SQL Browser", page_icon=":material/manage_search:", layout="wide")
-
-if not ui_utils.check_password():
-    st.stop()
 
 st.title(":material/manage_search: SQL Browser")
 st.caption("Run SQL directly against `data.parquet`. The table is registered as `data`.")

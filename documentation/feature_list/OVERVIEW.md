@@ -22,8 +22,8 @@ All source code, logic, and context needed for implementation is embedded in eac
 
 | # | Feature | File | Effort | Status | Notes |
 |---|---------|------|--------|--------|-------|
-| 1 | Multi-page navigation with `st.navigation` | [F01_multi_page_navigation.md](F01_multi_page_navigation.md) | Medium | ❌ | Still uses legacy multi-page (`app.py` + `pages/`). No `st.navigation()` or `st.Page()` anywhere. |
-| 2 | Dedicated Login page | [F02_login_page.md](F02_login_page.md) | Small | ❌ | No `pages/login.py`. Password gate is an inline `check_password()` in `ui_utils.py`, called at the top of each page. |
+| 1 | Multi-page navigation with `st.navigation` | [F01_multi_page_navigation.md](F01_multi_page_navigation.md) | Medium | ✅ | `app.py` rewritten as thin orchestrator with `st.navigation()`; chat UI moved to `pages/chat.py`; `pages/login.py` created; `set_page_config` and `check_password` removed from all sub-pages. |
+| 2 | Dedicated Login page | [F02_login_page.md](F02_login_page.md) | Small | ✅ | `pages/login.py` created; auth handled by `app.py` via `st.session_state.authenticated`; login page served with `position="hidden"` when unauthenticated. |
 | 3 | SQL Browser page | [F03_sql_browser_page.md](F03_sql_browser_page.md) | Medium | ✅ | `pages/sql_browser.py` fully implemented with editor, sample queries, schema sidebar, and CSV download. |
 | 4 | Log viewer page | [F04_log_viewer_page.md](F04_log_viewer_page.md) | Small | ✅ | `pages/log.py` fully implemented with level filtering, refresh, and clear. |
 | 5 | Chat Mode with intent classification | [F05_chat_mode.md](F05_chat_mode.md) | Large | ✅ | `classify_intent()`, `formulate_followup_answer()`, `formulate_general_answer()` all in `src/core.py`; chat prompts in `prompts/chat_intent.md`, `chat_followup.md`, `chat_general.md`; toggle on Config page; status indicator in sidebar. |
@@ -48,20 +48,17 @@ All source code, logic, and context needed for implementation is embedded in eac
 
 | Status | Count | Features |
 |--------|-------|---------|
-| ✅ Fully implemented | 16 | F03, F04, F05, F06, F07, F08, F09, F10, F11, F12, F14, F15, F16, F17, F18, F19 |
+| ✅ Fully implemented | 19 | F01, F02, F03, F04, F05, F06, F07, F08, F09, F10, F11, F12, F14, F15, F16, F17, F18, F19 |
 | 🚫 Dropped | 1 | F13 (not applicable to this project) |
-| ❌ Not implemented | 3 | F01, F02 |
+| ❌ Not implemented | 0 | — |
 
 ---
 
 ## Recommended implementation order (respects dependencies)
 
 ```
-F02 → F01
+All features implemented.
 ```
-
-- **F02** (small, no deps) — dedicated login page (prerequisite for F01)
-- **F01** (medium, depends on F02) — st.navigation multi-page
 
 ---
 
