@@ -19,7 +19,7 @@ A personal AI-powered data assistant for Garmin running data. Ask questions in p
 - 🔀 **Model selector** — switch between available LLMs at runtime (when enabled via flag)
 - ✏️ **Runtime-editable prompts** — edit all AI prompts via the Config page without code changes
 - 📚 **Business Glossary** — domain terms injected into prompts for better SQL generation
-- 📥 **Data upload** — upload Garmin CSV files to merge new activities (duplicates skipped)
+- 📥 **Data upload** — upload Garmin CSV or ZIP files to merge new activities (duplicates skipped)
 - 📤 **Data download** — download current dataset as CSV
 - 🕓 **Conversation history** — multi-turn questions with full context
 - 📋 **Prompt history** — persisted across sessions, re-run with one click
@@ -140,7 +140,7 @@ Locations: Hamburg, Gremersdorf, Kungälv.
 Any OpenAI-compatible provider works.
 
 ### Data Management
-- **Upload**: Merge new Garmin CSV data via the Config page. Duplicates (based on `Date + Title + Activity Type`) are automatically skipped.
+- **Upload**: Merge new Garmin CSV data via the Config page. Accepts `.csv` or `.zip` (ZIP must contain exactly one CSV). Duplicates (based on `Date + Title + Activity Type`) are automatically skipped.
 - **Download**: Export your current dataset as CSV from the Config page.
 
 ### Prompt System

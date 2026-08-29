@@ -239,6 +239,7 @@ All LLM calls pass the currently selected model (`st.session_state.selected_mode
 Managed via the Config page.
 
 ### Upload
+- **Accepts `.csv` and `.zip`**: ZIP must contain exactly one CSV; multiple CSVs or invalid ZIPs are rejected with a clear error
 - **Merge mode**: New activities merged, duplicates skipped
 - **Duplicate detection**: `Date + Title + Activity Type` as unique key
 - **Column validation**: Ensures uploaded CSV matches existing structure
@@ -318,7 +319,6 @@ All LLM prompts are externalized into Markdown files for runtime editing.
 - [ ] Dedicated login page (F02)
 - [ ] Searchable text viewer component for log and data dictionary (F09)
 - [ ] View/Edit tabs for Data Dictionary on Config page (F10)
-- [ ] ZIP file upload support (F12)
 - [ ] Material icons replacing emoji (F16)
 - [ ] Native `st.chat_input` prefill (F19)
 

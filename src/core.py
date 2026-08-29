@@ -5,6 +5,8 @@ Keeps all OpenAI/DuckDB/matplotlib logic in one place.
 """
 import os
 import re
+import io
+import zipfile
 import logging
 from typing import Optional
 import duckdb
@@ -216,6 +218,36 @@ def save_uploaded_file(uploaded_file, save_path: str) -> str:
     with open(save_path, "wb") as f:
         f.write(uploaded_file.getbuffer())
     return save_path
+
+
+def save_uploaded_file_bytes(csv_bytes: bytes, save_path: str) -> None:
+    """Write raw CSV bytes to disk."""
+    with open(save_path, "wb") as f:
+        f.write(csv_bytes)
+
+
+def extract_csv_from_zip(file_bytes: bytes) -> tuple[bytes | None, str]:
+    """Extract a single CSV from a ZIP file given as raw bytes.
+
+    Returns (csv_bytes, error_message).
+    csv_bytes is None on error; error_message is empty string on success.
+    """
+    try:
+        with zipfile.ZipFile(io.BytesIO(file_bytes)) as zf:
+            csv_names = [
+                n for n in zf.namelist()
+                if n.lower().endswith(".csv") and not os.path.basename(n).startswith("__")
+            ]
+            if not csv_names:
+                return None, "The ZIP file does not contain any CSV file."
+            if len(csv_names) > 1:
+                return None, (
+                    f"The ZIP file contains multiple CSV files: {csv_names}. "
+                    "Please provide a ZIP with exactly one CSV."
+                )
+            return zf.read(csv_names[0]), ""
+    except zipfile.BadZipFile:
+        return None, "The uploaded file is not a valid ZIP file."
 
 
 # ── Result formatting for LLM prompts ───────────────────────────────────────

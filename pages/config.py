@@ -123,18 +123,29 @@ col_upload, col_download = st.columns(2)
 
 with col_upload:
     uploaded_file = st.file_uploader(
-        "Upload CSV",
-        type=["csv"],
-        help="Upload a Garmin CSV to merge new activities (duplicates skipped)",
+        "Upload CSV or ZIP",
+        type=["csv", "zip"],
+        help="Upload a Garmin CSV (or ZIP containing one CSV) to merge new activities (duplicates skipped)",
         key="data_upload",
     )
     
     if uploaded_file is not None:
         with st.spinner("Processing upload..."):
             try:
-                # Save uploaded file to temp location
+                file_bytes = uploaded_file.read()
+
+                # Extract CSV from ZIP if needed
+                if uploaded_file.name.lower().endswith(".zip"):
+                    csv_bytes, error = core.extract_csv_from_zip(file_bytes)
+                    if error:
+                        st.error(f"❌ {error}")
+                        st.stop()
+                else:
+                    csv_bytes = file_bytes
+
+                # Save to temp file
                 temp_path = "temp_upload.csv"
-                core.save_uploaded_file(uploaded_file, temp_path)
+                core.save_uploaded_file_bytes(csv_bytes, temp_path)
                 
                 # Merge data
                 rows_added, message = core.merge_data(temp_path)
@@ -142,16 +153,24 @@ with col_upload:
                 # Clean up temp file
                 if os.path.exists(temp_path):
                     os.remove(temp_path)
-                
+
+                # Store message in session state so it survives the rerun
+                st.session_state["upload_message"] = (rows_added, message)
+
                 if rows_added > 0:
-                    st.success(message)
+                    # Rerun to reload fresh schema/data only when data actually changed
+                    st.rerun()
                 else:
                     st.info(message)
-                
-                # Always rerun to reload fresh data and schema
-                st.rerun()
+
             except Exception as e:
                 st.error(f"❌ Error processing upload: {e}")
+
+    # Show upload result message after rerun (when rows were added)
+    if "upload_message" in st.session_state:
+        rows_added, message = st.session_state.pop("upload_message")
+        if rows_added > 0:
+            st.success(message)
 
 with col_download:
     if st.button("📥 Download Current Data", use_container_width=True):

@@ -33,7 +33,7 @@ All source code, logic, and context needed for implementation is embedded in eac
 | 9 | Searchable text viewer component | [F09_searchable_text_viewer.md](F09_searchable_text_viewer.md) | Medium | ❌ | No `src/searchable_text.py` or any inline searchable viewer. Log viewer uses `st.code()` (no search). |
 | 10 | View/Edit tabs for Data Dictionary | [F10_data_dictionary_tabs.md](F10_data_dictionary_tabs.md) | Small | ❌ | Config page shows only the raw text editor. No `st.tabs()` with a rendered view tab. |
 | 11 | `MODEL_SELECTION_POSSIBLE` feature flag | [F11_model_selection_flag.md](F11_model_selection_flag.md) | Small | ✅ | `MODEL_SELECTION_POSSIBLE` in `src/core.py`; model selector in `pages/config.py` and sidebar label in `app.py` both guarded by flag. |
-| 12 | ZIP file upload support | [F12_zip_upload.md](F12_zip_upload.md) | Small | ❌ | `file_uploader` accepts only `["csv"]`. No `zipfile` handling in `src/core.py`. |
+| 12 | ZIP file upload support | [F12_zip_upload.md](F12_zip_upload.md) | Small | ✅ | `extract_csv_from_zip()` and `save_uploaded_file_bytes()` added to `src/core.py`; uploader in `pages/config.py` accepts `.csv` and `.zip`, extracts before merging. |
 | 13 | Automatic CSV backup on upload | ~~F13~~ | — | 🚫 | **Dropped.** This project uses `merge_data()` (incremental merge + dedup) rather than full replacement. The reference project's replace+backup strategy does not apply here. |
 | 14 | `format_result_for_prompt()` with truncation | [F14_result_truncation.md](F14_result_truncation.md) | Small | ✅ | `format_result_for_prompt()` in `src/core.py` with `LLM_RESULT_ROW_LIMIT = 200` and a truncation note appended to the prompt. Used in all LLM calls. |
 | 15 | Shared UI utilities module | [F15_ui_utils_module.md](F15_ui_utils_module.md) | Small | ✅ | `src/ui_utils.py` exists and is imported by both `app.py` and `pages/config.py`. Contains: prompt history, password gate, PDF export. |
@@ -48,19 +48,18 @@ All source code, logic, and context needed for implementation is embedded in eac
 
 | Status | Count | Features |
 |--------|-------|---------|
-| ✅ Fully implemented | 11 | F03, F04, F05, F06, F07, F08, F11, F14, F15, F17, F18 |
+| ✅ Fully implemented | 12 | F03, F04, F05, F06, F07, F08, F11, F12, F14, F15, F17, F18 |
 | 🚫 Dropped | 1 | F13 (not applicable to this project) |
-| ❌ Not implemented | 8 | F01, F02, F09, F10, F12, F16, F19 |
+| ❌ Not implemented | 7 | F01, F02, F09, F10, F16, F19 |
 
 ---
 
 ## Recommended implementation order (respects dependencies)
 
 ```
-F12 → F16 → F19 → F10 → F09 → F02 → F01
+F16 → F19 → F10 → F09 → F02 → F01
 ```
 
-- **F12** (small, no deps) — ZIP upload
 - **F16** (small, no deps) — material icons (can be done any time)
 - **F19** (small, no deps) — better chat_input prefill UX
 - **F10** (small, no deps) — View/Edit tabs for data dictionary
