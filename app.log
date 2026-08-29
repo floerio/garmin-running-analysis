@@ -565,3 +565,52 @@ LINE 1: SELECT DISTINCT strftime('Date', '%Y') AS year FROM data ORDER BY year;
                         ^
 SQL:
 SELECT DISTINCT strftime('Date', '%Y') AS year FROM data ORDER BY year;
+2026-08-29 18:39:05 [WARNING] SQL error (attempt 1/3): Catalog Error: Scalar Function with name safe_pace_to_seconds does not exist!
+Did you mean "parse_formatted_bytes"?
+
+LINE 4:         safe_pace_to_seconds("Avg Pace")
+                ^
+SQL:
+SELECT
+    corr(
+        TRY_CAST(REPLACE("Time", ',', '.') AS DOUBLE),
+        safe_pace_to_seconds("Avg Pace")
+    ) AS time_pace_corr
+FROM data
+WHERE "Activity Type" IN ('Running', 'Trail Running', 'Indoor Running');
+2026-08-29 18:39:07 [WARNING] SQL error (attempt 2/3): Parser Error: syntax error at or near "AS"
+
+LINE 4: ...(REGEXP_EXTRACT("Avg Pace", '^(\d+):(\d+)')[2] AS INTEGER)) AS pace_seconds
+                                                                       ^
+SQL:
+SELECT
+    corr(
+        TRY_CAST(REPLACE("Time", ',', '.') AS DOUBLE),
+        (CAST(REGEXP_EXTRACT("Avg Pace", '^(\d+):(\d+)')[1] AS INTEGER) * 60 + CAST(REGEXP_EXTRACT("Avg Pace", '^(\d+):(\d+)')[2] AS INTEGER)) AS pace_seconds
+    ) AS time_pace_corr
+FROM data
+WHERE "Activity Type" IN ('Running', 'Trail Running', 'Indoor Running');
+2026-08-29 18:39:08 [WARNING] SQL error (attempt 3/3): Conversion Error: Could not convert string ':' to INT32
+
+LINE 4: ..._EXTRACT("Avg Pace", '^(\d+):(\d+)')[1] AS INTEGER) * 60 + CAST(REGEXP_EXTRACT("Avg Pace", '^(\d+):(\d+)')[2] AS INTEGER...
+                                                                      ^
+SQL:
+SELECT
+    corr(
+        TRY_CAST(REPLACE("Time", ',', '.') AS DOUBLE),
+        (CAST(REGEXP_EXTRACT("Avg Pace", '^(\d+):(\d+)')[1] AS INTEGER) * 60 + CAST(REGEXP_EXTRACT("Avg Pace", '^(\d+):(\d+)')[2] AS INTEGER))
+    ) AS time_pace_corr
+FROM data
+WHERE "Activity Type" IN ('Running', 'Trail Running', 'Indoor Running');
+2026-08-29 18:39:08 [ERROR] SQL failed after 3 attempts: Conversion Error: Could not convert string ':' to INT32
+
+LINE 4: ..._EXTRACT("Avg Pace", '^(\d+):(\d+)')[1] AS INTEGER) * 60 + CAST(REGEXP_EXTRACT("Avg Pace", '^(\d+):(\d+)')[2] AS INTEGER...
+                                                                      ^
+Final SQL:
+SELECT
+    corr(
+        TRY_CAST(REPLACE("Time", ',', '.') AS DOUBLE),
+        (CAST(REGEXP_EXTRACT("Avg Pace", '^(\d+):(\d+)')[1] AS INTEGER) * 60 + CAST(REGEXP_EXTRACT("Avg Pace", '^(\d+):(\d+)')[2] AS INTEGER))
+    ) AS time_pace_corr
+FROM data
+WHERE "Activity Type" IN ('Running', 'Trail Running', 'Indoor Running');

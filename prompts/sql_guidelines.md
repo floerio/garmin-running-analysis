@@ -15,6 +15,8 @@ variance) instead of manually reimplementing them.
   use WHERE "Activity Type" = 'Running', not 'Run' or 'running'.
 - DO alias computed and aggregated columns with short, clean names (e.g. COUNT(*) AS run_count, AVG(...) AS avg_distance). This is required — without an alias, DuckDB names them things like count_star() which breaks chart code.
 - Do NOT alias existing source columns that already have a name (e.g. do not write "Elapsed Time" AS duration). Use the original column name directly so chart code can reference it.
+- DuckDB's strftime argument order is strftime(format, date), e.g. strftime('%Y-%m', Date). Do NOT reverse the arguments.
+- `safe_pace_to_seconds` is a Python helper available only in chart code — it does NOT exist as a DuckDB function. Never call it in SQL. To work with pace columns in SQL, treat them as plain strings or extract minutes/seconds manually.
 
 Schema description for reference:
 {schema_description}

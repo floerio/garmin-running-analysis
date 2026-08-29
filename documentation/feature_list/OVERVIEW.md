@@ -40,7 +40,7 @@ All source code, logic, and context needed for implementation is embedded in eac
 | 16 | Material icons and visual polish | [F16_material_icons.md](F16_material_icons.md) | Small | ✅ | All emoji icons replaced with `:material/icon_name:` syntax across `app.py`, `pages/config.py`, `pages/sql_browser.py`, `pages/log.py`. `st.header` → `st.subheader` on Config page. `use_container_width=True` → `width="stretch"`. Running indicator hidden. |
 | 17 | `.streamlit/config.toml` upload size | [F17_streamlit_config.md](F17_streamlit_config.md) | Trivial | ✅ | `.streamlit/config.toml` created with `maxUploadSize = 2048`. |
 | 18 | "Clear history" button in prompt history | [F18_clear_prompt_history.md](F18_clear_prompt_history.md) | Trivial | ✅ | 🗑️ Clear history button added to prompt history expander in `app.py`. |
-| 19 | Direct `st.chat_input` prefill | [F19_chat_input_prefill.md](F19_chat_input_prefill.md) | Small | ❌ | Still uses the `prompt_prefill` session state approach: `st.chat_input` is replaced by a `st.text_input + Run button` row when a prefill is set. The native `st.chat_input` key-injection approach is not implemented. |
+| 19 | Direct `st.chat_input` prefill | [F19_chat_input_prefill.md](F19_chat_input_prefill.md) | Small | ✅ | `prompt_prefill` + `text_input/Run` workaround removed; replaced with `_chat_input_prefill` staging key injected into `st.chat_input(key="chat_input_widget")` before render. |
 
 ---
 
@@ -48,19 +48,18 @@ All source code, logic, and context needed for implementation is embedded in eac
 
 | Status | Count | Features |
 |--------|-------|---------|
-| ✅ Fully implemented | 13 | F03, F04, F05, F06, F07, F08, F11, F12, F14, F15, F16, F17, F18 |
+| ✅ Fully implemented | 14 | F03, F04, F05, F06, F07, F08, F11, F12, F14, F15, F16, F17, F18, F19 |
 | 🚫 Dropped | 1 | F13 (not applicable to this project) |
-| ❌ Not implemented | 6 | F01, F02, F09, F10, F19 |
+| ❌ Not implemented | 5 | F01, F02, F09, F10 |
 
 ---
 
 ## Recommended implementation order (respects dependencies)
 
 ```
-F19 → F10 → F09 → F02 → F01
+F10 → F09 → F02 → F01
 ```
 
-- **F19** (small, no deps) — better chat_input prefill UX
 - **F10** (small, no deps) — View/Edit tabs for data dictionary
 - **F09** (medium, no deps) — searchable text viewer (improves F10 and log page)
 - **F02** (small, no deps) — dedicated login page (prerequisite for F01)

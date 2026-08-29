@@ -60,8 +60,7 @@ if "history" not in st.session_state:
     st.session_state.history = []  # list of dicts: question, sql, df, answer, fig
 if "generate_chart" not in st.session_state:
     st.session_state.generate_chart = False
-if "prompt_prefill" not in st.session_state:
-    st.session_state.prompt_prefill = None  # set by prompt history click
+st.session_state.setdefault("_chat_input_prefill", None)
 if "prompt_history" not in st.session_state:
     st.session_state.prompt_history = ui_utils.load_prompt_history()
 if "queries" not in st.session_state:
@@ -103,7 +102,7 @@ with st.sidebar:
         for name in query_manager.QUERY_NAMES:
             query_text = queries.get(name, query_manager.get(name))
             if st.button(query_text, key=f"query_{name}", use_container_width=True):
-                st.session_state.prompt_prefill = query_text
+                st.session_state._chat_input_prefill = query_text
                 st.rerun()
 
 
@@ -120,7 +119,7 @@ with st.sidebar:
             with st.container(height=300):
                 for i, p in enumerate(prompt_history):
                     if st.button(p, key=f"ph_{i}", use_container_width=True):
-                        st.session_state.prompt_prefill = p
+                        st.session_state._chat_input_prefill = p
                         st.rerun()
 
     with st.expander(":material/table: Schema"):
@@ -194,30 +193,16 @@ for i, item in enumerate(st.session_state.history):
         st.markdown("**:material/lightbulb: Suggested follow-up questions:**")
         for j, suggestion in enumerate(st.session_state.suggestions):
             if st.button(suggestion, key=f"suggestion_{i}_{j}"):
-                st.session_state.prompt_prefill = suggestion
+                st.session_state._chat_input_prefill = suggestion
                 st.session_state.suggestions = []
                 st.rerun()
 
 # ── New question ───────────────────────────────────────────────────────────
-question = None
+_prefill = st.session_state.pop("_chat_input_prefill", None)
+if _prefill:
+    st.session_state["chat_input_widget"] = _prefill
 
-if st.session_state.prompt_prefill:
-    # Show an editable text input pre-filled with the history entry.
-    # The user can modify it before running — only submits on button click.
-    col1, col2 = st.columns([5, 1])
-    with col1:
-        edited = st.text_input(
-            "Edit and run",
-            value=st.session_state.prompt_prefill,
-            label_visibility="collapsed",
-            key="prefill_input",
-        )
-    with col2:
-        if st.button("Run", use_container_width=True):
-            st.session_state.prompt_prefill = None
-            question = edited
-else:
-    question = st.chat_input("Ask a question about your running data...")
+question = st.chat_input("Ask a question about your running data...", key="chat_input_widget")
 
 if question:
     # Clear suggestions whenever a new question is submitted
