@@ -9,6 +9,7 @@ from src import query_manager
 from src import data_dictionary_manager
 from src import business_glossary_manager
 from src.searchable_text import searchable_text
+from src.garmin_client import GarminPythonClient, ActivitySync
 
 logger = logging.getLogger(__name__)
 
@@ -103,6 +104,76 @@ if st.session_state.chat_mode:
     st.success(":material/chat: Chat Mode is **ON** — follow-up questions skip the SQL pipeline")
 else:
     st.info(":material/chat: Chat Mode is **OFF** — every question runs a full SQL query")
+
+st.markdown("---")
+
+# ── Garmin Connect Sync ──────────────────────────────────────────────────
+st.subheader(":material/cloud_sync: Garmin Connect Sync")
+st.markdown("""
+Automatically sync your latest activities from Garmin Connect.
+This eliminates the need for manual CSV exports from the Garmin website.
+""")
+
+# Check for missing activities
+if st.button(":material/search: Check for new activities", width="stretch"):
+    with st.spinner("Checking Garmin Connect for new activities..."):
+        try:
+            # Initialize Garmin client
+            garmin_client = GarminPythonClient()
+            activity_sync = ActivitySync(garmin_client)
+            
+            # Load existing activities
+            existing_df = activity_sync._load_existing_activities()
+            
+            # Fetch activities from Garmin
+            garmin_activities = garmin_client.get_activities(100)
+            
+            if garmin_activities:
+                # Find new activities
+                new_activities = activity_sync._find_new_activities(garmin_activities, existing_df)
+                
+                if new_activities:
+                    st.success(f"🎉 Found {len(new_activities)} new activities ready to import!")
+                    st.markdown(f"**{len(garmin_activities)}** total activities on Garmin, **{len(existing_df)}** already in your data")
+                    
+                    # Show preview of new activities
+                    with st.expander(f"Preview new activities ({len(new_activities)} total)"):
+                        preview_activities = new_activities[:5]  # Show first 5
+                        for i, activity in enumerate(preview_activities, 1):
+                            activity_name = activity.get('activityName', 'Unknown')
+                            activity_date = activity.get('startTimeLocal', 'No date')
+                            distance = activity.get('distance', 0)
+                            st.markdown(f"{i}. **{activity_name}** - {activity_date} - {distance:.1f} km")
+                        if len(new_activities) > 5:
+                            st.markdown(f"... and {len(new_activities) - 5} more")
+                else:
+                    st.info("✅ No new activities found. Your data is up to date!")
+            else:
+                st.warning("Could not fetch activities from Garmin Connect")
+                
+        except Exception as e:
+            st.error(f"❌ Error checking for new activities: {e}")
+            logger.error(f"Garmin sync check error: {e}")
+
+# Import new activities
+if st.button(":material/cloud_download: Import new activities", width="stretch"):
+    with st.spinner("Syncing activities from Garmin Connect..."):
+        try:
+            # Perform the sync
+            success = core.sync_garmin_activities()
+            
+            if success:
+                st.success("🎉 Activities synced successfully!")
+                st.markdown("Your data has been updated with the latest activities from Garmin Connect")
+                
+                # Rerun to refresh the page with new data
+                st.rerun()
+            else:
+                st.error("❌ Failed to sync activities. Check logs for details.")
+                
+        except Exception as e:
+            st.error(f"❌ Error importing activities: {e}")
+            logger.error(f"Garmin sync import error: {e}")
 
 st.markdown("---")
 

@@ -10,7 +10,12 @@ This will fetch new activities from Garmin Connect and update data.csv.
 
 import sys
 import logging
+import os
+from dotenv import load_dotenv
 from src.garmin_client import sync_garmin_activities
+
+# Load environment variables
+load_dotenv()
 
 # Configure logging
 logging.basicConfig(

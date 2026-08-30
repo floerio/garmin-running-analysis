@@ -74,9 +74,9 @@ garmin-running-analysis/
 ---
 
 ## Data
-- **Source:** Garmin Connect activity export (CSV)
+- **Source:** Garmin Connect activity export (CSV) or direct API sync
 - **File:** `data.csv` → auto-converted to `data.parquet` on startup
-- **Content:** Running activities. Key columns:
+- **Content:** Running activities with automatic Garmin Connect sync. Key columns:
   - `Activity Type`, `Date`, `Title`, `Distance`, `Calories`, `Time`
   - `Avg HR`, `Max HR`, `Avg Pace`, `Best Pace`
   - `Total Ascent`, `Total Descent`, `Avg Run Cadence`, `Max Run Cadence`

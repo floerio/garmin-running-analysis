@@ -692,3 +692,10 @@ def answer_question(question: str, schema: str, history: Optional[list] = None, 
         "chart_code": chart_code,
         "fig": fig,
     }
+
+
+# ── Garmin Sync Integration ─────────────────────────────────────────────────
+def sync_garmin_activities():
+    """Sync activities from Garmin Connect to local CSV."""
+    from .garmin_client import sync_garmin_activities as _sync_garmin_activities
+    return _sync_garmin_activities()
