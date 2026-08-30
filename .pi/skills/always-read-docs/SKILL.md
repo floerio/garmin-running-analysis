@@ -19,6 +19,7 @@ This skill should be loaded automatically at the beginning of every session. The
 2. Maintain awareness of the project's current state
 3. Follow the documented architecture and conventions
 4. Be aware of any recent changes or updates
+5. **NEVER perform write or push operations on git without explicit user consent** - This is a critical rule for this project
 
 ## Usage
 
@@ -37,3 +38,4 @@ This skill is designed to be loaded automatically. No manual intervention is req
 - **Cross-machine awareness**: Documentation is read regardless of which machine the agent is running on
 - **Up-to-date knowledge**: Agents are always aware of the latest project state and conventions
 - **Reduced onboarding**: No need to manually ask agents to read documentation
+- **Safety**: Clear rule about git operations prevents unintended changes
