@@ -19,8 +19,9 @@ A personal AI-powered data assistant for Garmin running data. Ask questions in p
 - 🔀 **Model selector** — switch between available LLMs at runtime (when enabled via flag)
 - ✏️ **Runtime-editable prompts** — edit all AI prompts via the Config page without code changes
 - 📚 **Business Glossary** — domain terms injected into prompts for better SQL generation
-- 📥 **Data upload** — upload Garmin CSV or ZIP files to merge new activities (duplicates skipped)
-- 🔄 **Garmin Connect sync** — automatically fetch and sync your latest activities from Garmin Connect
+- 📥 **Data upload** — upload Garmin CSV or ZIP files to merge new activities (duplicates skipped, European decimal support)
+- 🔄 **Garmin Connect sync** — automatically fetch and sync your latest activities from Garmin Connect with progress bars
+- 🔄 **Full data reload** — completely refresh your dataset from Garmin Connect with backup
 - 📤 **Data download** — download current dataset as CSV
 - 🕓 **Conversation history** — multi-turn questions with full context
 - 📋 **Prompt history** — persisted across sessions, re-run with one click
@@ -43,7 +44,7 @@ A personal AI-powered data assistant for Garmin running data. Ask questions in p
 
 ## Quick Start
 
-**Prerequisites:** Python 3.9+, an OpenAI-compatible API key
+**Prerequisites:** Python 3.14+, an OpenAI-compatible API key, and Garmin Connect credentials for sync functionality
 
 ```bash
 git clone git@iteragit.iteratec.de:ofl/garmin-running-analysis.git
@@ -61,6 +62,8 @@ OPENAI_BASE_URL=https://api.mistral.ai/v1
 OPENAI_MODEL=mistral-medium-latest
 APP_PASSWORD=<optional-password>
 # MODEL_SELECTION_POSSIBLE=true   # Show model selector on Config page
+GARMIN_EMAIL=<your-email>              # Required for Garmin Connect sync
+GARMIN_PASSWORD=<your-password>        # Required for Garmin Connect sync
 ```
 
 Launch the web UI:
@@ -72,6 +75,13 @@ Or use the CLI:
 ```bash
 python -m src.query_assistant "how many runs have I done?"
 python -m src.query_assistant "show my total distance per month"
+```
+
+Run tests:
+```bash
+python run_tests.py              # Run all tests
+python run_tests.py -v           # Run with verbose output
+python run_tests.py --cov       # Run with coverage analysis
 ```
 
 ---

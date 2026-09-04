@@ -17,9 +17,11 @@ garmin-running-analysis/
 ├── .env                          # API credentials and config (not committed)
 ├── .venv                         # Python virtual environment
 ├── requirements.txt              # Python dependencies
+├── requirements-test.txt         # Test dependencies (pytest, pytest-mock)
 ├── data.csv                      # Source data (Garmin running activities export)
 ├── data.parquet                  # Auto-generated from data.csv (faster queries)
 ├── app.py                        # Thin orchestrator: auth, startup cache, st.navigation()
+├── run_tests.py                  # Test runner script for development
 ├── pages/
 │   ├── chat.py                   # Main chat UI (all conversation logic)
 │   ├── config.py                 # Configuration page (model, data upload/download, prompts, queries)
@@ -34,7 +36,11 @@ garmin-running-analysis/
 │   ├── data_dictionary_manager.py# Data dictionary load/save/revert (plain Markdown)
 │   ├── business_glossary_manager.py # Business glossary load/save/revert (plain Markdown)
 │   ├── ui_utils.py               # Shared UI helpers: password gate, prompt history, PDF export
-│   └── query_assistant.py        # CLI entry point
+│   ├── query_assistant.py        # CLI entry point
+│   └── garmin_client.py          # Garmin Connect API integration (sync, activity fetching)
+├── tests/
+│   ├── __init__.py               # Test package initialization
+│   └── test_garmin_client.py     # Test suite for Garmin client functionality
 ├── prompts/                      # AI prompt files (Markdown, {placeholder} syntax)
 │   ├── sql_guidelines.md         # Shared block: DuckDB SQL rules
 │   ├── generate_sql.md           # SQL generation
@@ -90,8 +96,9 @@ garmin-running-analysis/
 - **Total runs:** 358
 
 ### CSV Quirks
-- Decimal separator is `,` (e.g. `"8,76"` for distance) — handled via `TRY_CAST(REPLACE(Distance, ',', '.') AS DOUBLE)` in SQL
+- Decimal separator is `,` (e.g. `"8,76"` for distance) — handled via `TRY_CAST(REPLACE(Distance, ',', '.') AS DOUBLE)` in SQL and `decimal=','` parameter in pandas `read_csv()` for manual uploads
 - `Body Battery Drain` contains values like `'-15` — handled via `sample_size=-1, ignore_errors=true` in `read_csv_auto()`
+- **Garmin Connect Sync**: Activities imported via Garmin API use `_fix_numeric_value()` and `_fix_integer_value()` helpers to properly handle European decimal format
 
 ---
 
@@ -104,10 +111,14 @@ OPENAI_BASE_URL=https://api.mistral.ai/v1
 OPENAI_MODEL=mistral-medium-latest
 APP_PASSWORD=<your-password>           # If set, enables a simple password gate
 # MODEL_SELECTION_POSSIBLE=true        # If set to true, shows model selector on Config page
+GARMIN_EMAIL=<your-email>              # Required for Garmin Connect sync
+GARMIN_PASSWORD=<your-password>        # Required for Garmin Connect sync
 ```
 
 `OPENAI_BASE_URL` must point to an OpenAI-compatible API. The app uses the Mistral API directly.
 Any OpenAI-compatible provider works — just change `OPENAI_BASE_URL` and `OPENAI_MODEL` accordingly.
+
+**Garmin Connect Configuration:** Both `GARMIN_EMAIL` and `GARMIN_PASSWORD` are required for Garmin Connect sync functionality. These credentials are used by the `GarminPythonClient` class in `src/garmin_client.py` to authenticate with Garmin Connect and fetch activities.
 
 ### Script constants (`src/core.py`)
 ```python
@@ -116,6 +127,14 @@ PARQUET_FILE = "data.parquet"
 MODEL = os.getenv("OPENAI_MODEL", "gpt-4o")            # fallback if env not set
 MODEL_SELECTION_POSSIBLE = os.getenv("MODEL_SELECTION_POSSIBLE", "").strip().lower() == "true"
 LLM_RESULT_ROW_LIMIT = 200                             # max rows passed to the LLM in prompts
+```
+
+### Garmin Connect Sync Constants (`src/garmin_client.py`)
+```python
+# Pagination limits
+DEFAULT_LIMIT = 10000      # Default limit for activity fetching
+MAX_CONSECUTIVE_EMPTY = 3 # Safety limit for pagination
+BATCH_SIZE = 100          # Activities per API call
 ```
 
 ---
@@ -166,7 +185,7 @@ Opens in the browser at `http://localhost:8501`. Supports:
 | Page | File | Description |
 |------|------|-------------|
 | **Chat** | `pages/chat.py` | Main chat interface |
-| **Config** | `pages/config.py` | Model selector (when enabled), data upload/download, prompt editor, query editor, data dictionary editor, business glossary editor, chart toggle, chat mode toggle, follow-up suggestions toggle |
+| **Config** | `pages/config.py` | Model selector (when enabled), data upload/download, prompt editor, query editor, data dictionary editor, business glossary editor, chart toggle, chat mode toggle, follow-up suggestions toggle, **Garmin Connect sync with progress bars** |
 | **SQL Browser** | `pages/sql_browser.py` | Write and run DuckDB SQL directly; schema sidebar; sample queries; CSV download |
 | **Log** | `pages/log.py` | View `app.log` with level filtering, refresh, and clear |
 | **Login** | `pages/login.py` | Password entry; only served when `APP_PASSWORD` is set and user is unauthenticated |
@@ -189,6 +208,22 @@ Type questions at the prompt. Exit with `/exit`, `exit`, or `quit`.
 ```bash
 python -m src.query_assistant "how many runs have i done"
 python -m src.query_assistant "show my total distance per month"
+```
+
+### Running Tests
+```bash
+# Run all tests
+python run_tests.py
+
+# Run with verbose output
+python run_tests.py -v
+
+# Run with coverage analysis
+python run_tests.py --cov
+
+# Focus on specific tests
+python run_tests.py --focus garmin
+python run_tests.py --focus sync
 ```
 
 ---
@@ -250,9 +285,22 @@ Managed via the Config page.
 - **Column validation**: Ensures uploaded CSV matches existing structure
 - **Date normalization**: Handles different date formats
 - **Whitespace handling**: Strips extra spaces from string columns
+- **European decimal support**: Uses `decimal=','` parameter in `pd.read_csv()` to properly handle comma decimal separators (e.g., "14,2" → 14.2)
 
 ### Download
 - Exports current `data.csv` as a browser download
+
+### Garmin Connect Sync
+- **Automatic sync**: Fetches activities directly from Garmin Connect API
+- **Two sync modes**:
+  - **Import new activities**: Fetches only new activities not already in your dataset
+  - **Reload ALL activities**: Completely replaces your dataset with fresh data from Garmin
+- **Progress bars**: Both sync operations show visual progress with status updates
+- **Backup**: Automatic backup creation before full reload operations
+- **Pagination**: Handles large datasets (1000+ activities) with proper pagination
+- **European decimal handling**: Properly converts comma decimal separators to dot format
+- **Error handling**: Graceful error messages with debugging information
+- **Requirements**: `GARMIN_EMAIL` and `GARMIN_PASSWORD` must be set in `.env`
 
 ---
 
@@ -293,8 +341,8 @@ All LLM prompts are externalized into Markdown files for runtime editing.
 | **`src/core.py` shared module** | All LLM/DuckDB/chart logic; both CLI and web UI import it — no duplication |
 | **`src/prompt_manager.py`** | Load/save/revert/render with `PROMPT_META` (title + placeholder reference per prompt) |
 | **`src/query_manager.py`** | Load/save/revert with `QUERY_META` (title + description per query) |
-| **`src/data_dictionary_manager.py`** | `data_dictionary/default.md` as plain Markdown; load/save/revert/is_modified |
-| **`src/business_glossary_manager.py`** | `business_glossary/default.md` — running-specific terms; injected into `generate_sql` and `formulate_answer` as `{business_glossary}` |
+| **`src/data_dictionary_manager.py`** | `data_dictionary/default.md` as plain Markdown; load/save/revert/is_modified; includes **formatting guidelines for LLM answer consistency** |
+| **`src/business_glossary_manager.py`** | `business_glossary/default.md` — running-specific terms; injected into `generate_sql` and `formulate_answer` as `{business_glossary}`; includes **formatting conventions for consistent answer presentation** |
 | **`src/ui_utils.py`** | Shared UI helpers used by `app.py` and `pages/config.py`: prompt history, password gate, PDF export |
 | **PDF export** | Per-answer `📄 Export as PDF` button; ReportLab renders question, answer (Markdown → flowables), chart image, and SQL into A4 |
 | **Chat Mode** | `classify_intent()` routes each question: "data_question" runs the full pipeline; "followup" and "general" skip SQL entirely — faster and cheaper |
@@ -316,10 +364,40 @@ All LLM prompts are externalized into Markdown files for runtime editing.
 | **Password gate** | Optional `APP_PASSWORD` env var enables a login screen; skipped when unset (local dev) |
 | **File logging** | Warnings and errors written to `app.log` with timestamps |
 | **`data.csv` baked into image** | No volume mount needed; deploy script handles updates via a new image build |
+| **Garmin Connect Integration** | `src/garmin_client.py` handles authentication, pagination, and European decimal format conversion |
+| **Progress Feedback** | Streamlit progress bars with status text for long-running sync operations |
+| **European Decimal Handling** | Consistent handling of comma decimal separators across Garmin API sync and CSV upload |
+| **Test Suite** | Comprehensive test coverage for Garmin client functionality with mocking |
+| **Formatting Guidelines** | Data dictionary and business glossary include explicit formatting rules for consistent LLM answers |
 
 ---
 
 ## Known Issues / Future Work
-- [ ] All features from the backlog are now implemented.
+- [x] **Garmin Connect Sync**: Implemented with pagination, progress bars, and European decimal handling
+- [x] **Test Suite**: Comprehensive tests for Garmin client functionality
+- [x] **Progress Feedback**: Visual progress bars for sync operations
+- [x] **Formatting Consistency**: Data dictionary and business glossary include formatting guidelines
+- [x] **European Decimal Support**: Proper handling of comma decimal separators in both API sync and CSV upload
+- [ ] All other features from the backlog are now implemented.
+
+## Recent Changes Summary
+
+### v1.1 - Garmin Connect Integration & Formatting Improvements
+- **Garmin Connect Sync**: Full integration with Garmin Connect API via `src/garmin_client.py`
+- **Two Sync Modes**: Import new activities (incremental) and Reload ALL activities (complete refresh)
+- **Progress Bars**: Visual feedback for both sync operations with detailed status updates
+- **European Decimal Fix**: Proper handling of comma decimal separators ("14,2" → 14.2 km)
+- **Enhanced Data Dictionary**: Added formatting guidelines for consistent LLM answer presentation
+- **Enhanced Business Glossary**: Added formatting conventions and improved metric definitions
+- **Test Suite**: Comprehensive test coverage with 11 test cases using pytest and mocking
+- **Improved Error Handling**: Better error messages with debugging information
+- **Automatic Backups**: Backup creation before full data reload operations
+
+### Data Formatting Standards
+- **Distance**: Always presented as "X.XX km" (e.g., "14.2 km", "8.76 km")
+- **Pace**: Always presented as "MM:SS/km" (e.g., "5:30/km")
+- **Heart Rate**: Always presented as "XXX bpm" (e.g., "145 bpm")
+- **Elevation**: Always presented as "XXX m" (e.g., "50 m")
+- **Decimal Separator**: Always uses dot (.) in numeric presentations
 
 See `documentation/PROJECT.md` for full project documentation.
