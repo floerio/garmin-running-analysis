@@ -146,14 +146,23 @@ def merge_data(new_csv_path: str, csv_file: str = CSV_FILE, parquet_file: str = 
         shutil.copy(new_csv_path, csv_file)
         ensure_parquet(csv_file, parquet_file)
         # Count rows in new file
-        new_df = pd.read_csv(new_csv_path, on_bad_lines='skip')
+        try:
+            new_df = pd.read_csv(new_csv_path, on_bad_lines='skip', decimal=',')
+        except Exception:
+            new_df = pd.read_csv(new_csv_path, on_bad_lines='skip')
         return len(new_df), f"✅ Created new dataset with {len(new_df)} activities"
     
     existing_df = pd.read_parquet(parquet_file)
     
-    # Load new data
+    # Load new data with European decimal format handling
     # Use on_bad_lines='skip' to handle any problematic rows
-    new_df = pd.read_csv(new_csv_path, on_bad_lines='skip')
+    # Handle comma decimal separators (European format)
+    try:
+        # Try reading with comma as decimal separator
+        new_df = pd.read_csv(new_csv_path, on_bad_lines='skip', decimal=',')
+    except Exception:
+        # Fallback to default if comma decimal fails
+        new_df = pd.read_csv(new_csv_path, on_bad_lines='skip')
     
     # Validate structure
     is_valid, error_msg = validate_csv_structure(new_df, existing_df)

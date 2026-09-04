@@ -176,7 +176,7 @@ if st.button(":material/search: Check for new activities", width="stretch"):
             existing_df = activity_sync._load_existing_activities()
             
             # Fetch ALL activities from Garmin (not just 100)
-            garmin_activities = garmin_client.get_activities(limit=5000)
+            garmin_activities = garmin_client.get_activities(limit=10000)
             
             if garmin_activities:
                 # Find new activities

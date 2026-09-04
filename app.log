@@ -621,3 +621,10 @@ WHERE "Activity Type" IN ('Running', 'Trail Running', 'Indoor Running');
 2026-09-04 13:34:16 [WARNING] mobile+cffi returned 429: GarminConnectTooManyRequestsError: Mobile login returned 429 — IP rate limited by Garmin
 2026-09-04 13:34:16 [WARNING] mobile+requests returned 429: GarminConnectTooManyRequestsError: Mobile login returned 429 — IP rate limited by Garmin
 2026-09-04 13:37:26 [ERROR] Garmin sync check error: 'NoneType' object has no attribute 'get_activities'
+2026-09-04 13:43:32 [WARNING] mobile+cffi returned 429: GarminConnectTooManyRequestsError: Mobile login returned 429 — IP rate limited by Garmin
+2026-09-04 13:43:33 [WARNING] mobile+requests returned 429: GarminConnectTooManyRequestsError: Mobile login returned 429 — IP rate limited by Garmin
+2026-09-04 13:43:56 [WARNING] mobile+cffi returned 429: GarminConnectTooManyRequestsError: Mobile login returned 429 — IP rate limited by Garmin
+2026-09-04 13:43:56 [WARNING] mobile+requests returned 429: GarminConnectTooManyRequestsError: Mobile login returned 429 — IP rate limited by Garmin
+2026-09-04 13:51:26 [WARNING] mobile+cffi returned 429: GarminConnectTooManyRequestsError: Mobile login returned 429 — IP rate limited by Garmin
+2026-09-04 13:51:26 [WARNING] mobile+requests returned 429: GarminConnectTooManyRequestsError: Mobile login returned 429 — IP rate limited by Garmin
+2026-09-04 13:51:41 [WARNING] ⚠️ Skipped 2 September 2026 activities as duplicates
