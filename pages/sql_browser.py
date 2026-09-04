@@ -17,7 +17,7 @@ with st.sidebar:
         st.dataframe(
             schema_df,
             hide_index=True,
-            use_container_width=True,
+            width='stretch',
             column_config={
                 "Column": st.column_config.TextColumn("Column", width="medium"),
                 "Type":   st.column_config.TextColumn("Type",   width="small"),
@@ -77,7 +77,7 @@ if run and sql.strip():
             f"× {col_count} column{'s' if col_count != 1 else ''}"
         )
 
-        st.dataframe(df, use_container_width=True, hide_index=True)
+        st.dataframe(df, width='stretch', hide_index=True)
 
         csv_bytes = df.to_csv(index=False).encode("utf-8")
         st.download_button(

@@ -140,7 +140,7 @@ if st.button(":material/analytics: Show current Garmin activities", width="stret
                     df_counts = df_counts.sort_values("Count", ascending=False)
                     
                     # Display as a table
-                    st.dataframe(df_counts, hide_index=True, use_container_width=True)
+                    st.dataframe(df_counts, hide_index=True, width='stretch')
                     
                     # Also show as badges
                     st.markdown("**Quick overview:**")
@@ -232,7 +232,6 @@ with col_sync:
                 success = sync_garmin_activities_with_splits(progress_callback=update_progress, rebuild=False)
                 
                 if success:
-                    progress_bar.progress(100)
                     status_text.text("✅ Sync completed!")
                     st.success("🎉 New activities and splits synced successfully!")
                     
@@ -287,7 +286,6 @@ with col_rebuild:
                 success = sync_garmin_activities_with_splits(progress_callback=update_progress, rebuild=True)
                 
                 if success:
-                    progress_bar.progress(100)
                     status_text.text("✅ Rebuild completed!")
                     st.success("🎉 Database rebuilt successfully!")
                     

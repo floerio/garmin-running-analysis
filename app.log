@@ -4654,3 +4654,6 @@ LIMIT 5;
 2026-09-04 20:20:48 [ERROR] Too many requests: All login strategies rate limited (429). Try again later or check your IP/network.
 2026-09-04 20:20:48 [ERROR] Failed to authenticate with Garmin
 2026-09-04 20:20:48 [WARNING] No activities fetched from Garmin
+2026-09-04 23:16:04 [WARNING] mobile+cffi returned 429: GarminConnectTooManyRequestsError: Mobile login returned 429 — IP rate limited by Garmin
+2026-09-04 23:16:05 [WARNING] mobile+requests returned 429: GarminConnectTooManyRequestsError: Mobile login returned 429 — IP rate limited by Garmin
+2026-09-04 23:20:49 [ERROR] Garmin rebuild error: name 'progress_bar' is not defined

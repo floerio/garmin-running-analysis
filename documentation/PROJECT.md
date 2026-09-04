@@ -18,10 +18,13 @@ garmin-running-analysis/
 ├── .venv                         # Python virtual environment
 ├── requirements.txt              # Python dependencies
 ├── requirements-test.txt         # Test dependencies (pytest, pytest-mock)
-├── data.csv                      # Source data (Garmin running activities export)
-├── data.parquet                  # Auto-generated from data.csv (faster queries)
 ├── app.py                        # Thin orchestrator: auth, startup cache, st.navigation()
 ├── run_tests.py                  # Test runner script for development
+├── data_files/                   # Data subfolder containing all data files
+│   ├── data.csv                  # Source data (Garmin running activities export)
+│   ├── data.parquet              # Auto-generated from data.csv (faster queries)
+│   ├── splits.csv                # Split/lap data for each activity
+│   └── splits.parquet            # Auto-generated from splits.csv (faster queries)
 ├── pages/
 │   ├── chat.py                   # Main chat UI (all conversation logic)
 │   ├── config.py                 # Configuration page (model, data upload/download, prompts, queries)
@@ -37,10 +40,15 @@ garmin-running-analysis/
 │   ├── business_glossary_manager.py # Business glossary load/save/revert (plain Markdown)
 │   ├── ui_utils.py               # Shared UI helpers: password gate, prompt history, PDF export
 │   ├── query_assistant.py        # CLI entry point
-│   └── garmin_client.py          # Garmin Connect API integration (sync, activity fetching)
+│   └── garmin_client.py          # Garmin Connect API integration (sync, activity + split fetching)
 ├── tests/
 │   ├── __init__.py               # Test package initialization
-│   └── test_garmin_client.py     # Test suite for Garmin client functionality
+│   ├── test_garmin_client.py     # Test suite for Garmin client functionality
+│   ├── test_llm_context.py       # Test suite for LLM context and prompt rendering
+│   ├── test_llm_distance_formatting_e2e.py # End-to-end distance formatting tests
+│   ├── test_llm_distance_simple.py # Simple distance formatting tests
+│   ├── test_llm_formatting.py    # LLM formatting tests
+│   └── test_llm_distance_formatting_e2e.py # Distance formatting verification
 ├── prompts/                      # AI prompt files (Markdown, {placeholder} syntax)
 │   ├── sql_guidelines.md         # Shared block: DuckDB SQL rules
 │   ├── generate_sql.md           # SQL generation
@@ -61,9 +69,9 @@ garmin-running-analysis/
 │   │   └── query_5.md            # Pre-defined query 5
 │   └── user/                     # User overrides (gitignored)
 ├── data_dictionary/
-│   └── default.md                # Column names, types, descriptions (Markdown)
+│   └── default.md                # Column names, types, descriptions (Markdown) - includes split data
 ├── business_glossary/
-│   └── default.md                # Running terms, Garmin metric names, user phrasings
+│   └── default.md                # Running terms, Garmin metric names, user phrasings - includes split terms
 ├── .streamlit/
 │   └── config.toml               # maxUploadSize = 2048
 ├── Dockerfile
@@ -81,7 +89,9 @@ garmin-running-analysis/
 
 ## Data
 - **Source:** Garmin Connect activity export (CSV) or direct API sync
-- **File:** `data.csv` → auto-converted to `data.parquet` on startup
+- **Files:** 
+  - `data_files/data.csv` → auto-converted to `data_files/data.parquet` on startup
+  - `data_files/splits.csv` → auto-converted to `data_files/splits.parquet` on startup
 - **Content:** Running activities with automatic Garmin Connect sync. Key columns:
   - `Activity Type`, `Date`, `Title`, `Distance`, `Calories`, `Time`
   - `Avg HR`, `Max HR`, `Avg Pace`, `Best Pace`
@@ -91,14 +101,22 @@ garmin-running-analysis/
   - `Training Stress Score®`, `Avg Power`, `Max Power`, `Steps`
   - `Body Battery Drain`, `Decompression`, `Best Lap Time`, `Number of Laps`
   - `Moving Time`, `Elapsed Time`, `Min Elevation`, `Max Elevation`
+  - `activity_id` (foreign key to splits table)
+- **Split Data:** Detailed lap/split information stored in separate files with columns:
+  - `activity_id`, `split_number`, `split_distance_m`, `split_time_s`
+  - `avg_hr`, `max_hr`, `start_time`, `end_time`
+  - `avg_pace`, `avg_cadence`, `max_cadence`, `avg_stride_length`
+  - `elevation_gain_m`, `elevation_loss_m`, `calories`, `steps`
+  - `lap_index`, `intensity_type`, `message_index`
 - **Locations in data:** Hamburg (majority), Gremersdorf, Kungälv
-- **Date range:** October 2023 – August 2026
-- **Total runs:** 358
+- **Date range:** October 2023 – September 2026
+- **Total runs:** 1312+ activities with 24,000+ splits
 
 ### CSV Quirks
 - Decimal separator is `,` (e.g. `"8,76"` for distance) — handled via `TRY_CAST(REPLACE(Distance, ',', '.') AS DOUBLE)` in SQL and `decimal=','` parameter in pandas `read_csv()` for manual uploads
 - `Body Battery Drain` contains values like `'-15` — handled via `sample_size=-1, ignore_errors=true` in `read_csv_auto()`
 - **Garmin Connect Sync**: Activities imported via Garmin API use `_fix_numeric_value()` and `_fix_integer_value()` helpers to properly handle European decimal format
+- **Split Data Format**: Raw split distances are in meters (e.g., 500.0 for 0.5 km) — LLM always converts to kilometres in answers
 
 ---
 
@@ -291,16 +309,19 @@ Managed via the Config page.
 - Exports current `data.csv` as a browser download
 
 ### Garmin Connect Sync
-- **Automatic sync**: Fetches activities directly from Garmin Connect API
+- **Automatic sync**: Fetches activities and splits directly from Garmin Connect API
 - **Two sync modes**:
-  - **Import new activities**: Fetches only new activities not already in your dataset
-  - **Reload ALL activities**: Completely replaces your dataset with fresh data from Garmin
-- **Progress bars**: Both sync operations show visual progress with status updates
-- **Backup**: Automatic backup creation before full reload operations
+  - **Sync New Activities**: Fetches only new activities not already in your dataset + their splits
+  - **Rebuild Database**: Completely replaces your dataset with fresh data from Garmin (activities + splits)
+- **Progress display**: Text-only status updates showing clear phase separation (Fetch activities → Import splits → Save data)
+- **Split data support**: Automatically fetches detailed lap/split data for each activity
+- **Smart split detection**: If split files don't exist, fetches splits for ALL activities on next sync
+- **Backup**: Automatic backup creation before rebuild operations
 - **Pagination**: Handles large datasets (1000+ activities) with proper pagination
 - **European decimal handling**: Properly converts comma decimal separators to dot format
 - **Error handling**: Graceful error messages with debugging information
 - **Requirements**: `GARMIN_EMAIL` and `GARMIN_PASSWORD` must be set in `.env`
+- **File organization**: All data files stored in `data_files/` subfolder for cleaner project structure
 
 ---
 
@@ -337,12 +358,12 @@ All LLM prompts are externalized into Markdown files for runtime editing.
 | **DuckDB** | Reads Parquet/CSV directly, no DB setup, fast on large files |
 | **Parquet over CSV** | Binary columnar format: 3–10× faster queries, typed schema |
 | **Auto CSV→Parquet conversion** | Compares file mtimes — regenerates only when `data.csv` is newer |
-| **Schema passed to LLM** | Column names, types, and sample rows improve SQL generation |
+| **Schema passed to LLM** | Column names, types, and sample rows improve SQL generation; **automatically includes splits table** when splits.parquet exists |
 | **`src/core.py` shared module** | All LLM/DuckDB/chart logic; both CLI and web UI import it — no duplication |
 | **`src/prompt_manager.py`** | Load/save/revert/render with `PROMPT_META` (title + placeholder reference per prompt) |
 | **`src/query_manager.py`** | Load/save/revert with `QUERY_META` (title + description per query) |
-| **`src/data_dictionary_manager.py`** | `data_dictionary/default.md` as plain Markdown; load/save/revert/is_modified; includes **formatting guidelines for LLM answer consistency** |
-| **`src/business_glossary_manager.py`** | `business_glossary/default.md` — running-specific terms; injected into `generate_sql` and `formulate_answer` as `{business_glossary}`; includes **formatting conventions for consistent answer presentation** |
+| **`src/data_dictionary_manager.py`** | `data_dictionary/default.md` as plain Markdown; load/save/revert/is_modified; includes **formatting guidelines for LLM answer consistency** and **split data column definitions** |
+| **`src/business_glossary_manager.py`** | `business_glossary/default.md` — running-specific terms; injected into `generate_sql` and `formulate_answer` as `{business_glossary}`; includes **formatting conventions for consistent answer presentation** and **split-related terms** |
 | **`src/ui_utils.py`** | Shared UI helpers used by `app.py` and `pages/config.py`: prompt history, password gate, PDF export |
 | **PDF export** | Per-answer `📄 Export as PDF` button; ReportLab renders question, answer (Markdown → flowables), chart image, and SQL into A4 |
 | **Chat Mode** | `classify_intent()` routes each question: "data_question" runs the full pipeline; "followup" and "general" skip SQL entirely — faster and cheaper |
@@ -364,10 +385,12 @@ All LLM prompts are externalized into Markdown files for runtime editing.
 | **Password gate** | Optional `APP_PASSWORD` env var enables a login screen; skipped when unset (local dev) |
 | **File logging** | Warnings and errors written to `app.log` with timestamps |
 | **`data.csv` baked into image** | No volume mount needed; deploy script handles updates via a new image build |
-| **Garmin Connect Integration** | `src/garmin_client.py` handles authentication, pagination, and European decimal format conversion |
-| **Progress Feedback** | Streamlit progress bars with status text for long-running sync operations |
+| **Garmin Connect Integration** | `src/garmin_client.py` handles authentication, pagination, split data fetching, and European decimal format conversion |
+| **Progress Display** | Text-only status updates with clear phase separation (X/Y format) and reset counters between operations |
+| **Split Data Organization** | All data files stored in `data_files/` subfolder; splits in separate files linked by `activity_id` |
+| **Raw Data Preservation** | Distances stored in meters in database; LLM converts to kilometres in answers |
 | **European Decimal Handling** | Consistent handling of comma decimal separators across Garmin API sync and CSV upload |
-| **Test Suite** | Comprehensive test coverage for Garmin client functionality with mocking |
+| **Test Suite** | Comprehensive test coverage for Garmin client functionality, LLM formatting, and distance conversion with mocking |
 | **Formatting Guidelines** | Data dictionary and business glossary include explicit formatting rules for consistent LLM answers |
 
 ---
@@ -382,22 +405,34 @@ All LLM prompts are externalized into Markdown files for runtime editing.
 
 ## Recent Changes Summary
 
+### v1.2 - Split Data Support & Clean Progress Display
+- **Split Data Integration**: Full support for Garmin split/lap data with separate `splits.csv` and `splits.parquet` files
+- **Automatic Split Fetching**: Sync operations now fetch and store detailed split data for each activity
+- **Split Data Schema**: Added complete split column definitions to data dictionary and business glossary
+- **Smart Split Sync**: Detects missing split files and fetches splits for all activities automatically
+- **Data Folder Organization**: All data files now stored in `data_files/` subfolder for cleaner project structure
+- **Clean Progress Display**: Text-only status updates with clear phase separation (X/Y format, no percentages)
+- **Two Sync Options**: Simplified to "Sync New Activities" (incremental) and "Rebuild Database" (complete refresh)
+- **Fixed Garmin API Response Handling**: Correctly extracts splits from `lapDTOs` in Garmin Connect API response
+- **Enhanced Error Handling**: Better handling of missing or malformed split data
+
 ### v1.1 - Garmin Connect Integration & Formatting Improvements
 - **Garmin Connect Sync**: Full integration with Garmin Connect API via `src/garmin_client.py`
 - **Two Sync Modes**: Import new activities (incremental) and Reload ALL activities (complete refresh)
-- **Progress Bars**: Visual feedback for both sync operations with detailed status updates
+- **Progress Feedback**: Visual feedback for both sync operations with detailed status updates
 - **European Decimal Fix**: Proper handling of comma decimal separators ("14,2" → 14.2 km)
 - **Enhanced Data Dictionary**: Added formatting guidelines for consistent LLM answer presentation
 - **Enhanced Business Glossary**: Added formatting conventions and improved metric definitions
-- **Test Suite**: Comprehensive test coverage with 11 test cases using pytest and mocking
+- **Test Suite**: Comprehensive test coverage with pytest and mocking
 - **Improved Error Handling**: Better error messages with debugging information
 - **Automatic Backups**: Backup creation before full data reload operations
 
 ### Data Formatting Standards
-- **Distance**: Always presented as "X.XX km" (e.g., "14.2 km", "8.76 km")
+- **Distance**: Always presented as "X.XX km" (e.g., "14.2 km", "8.76 km") - applies to both activity and split distances
 - **Pace**: Always presented as "MM:SS/km" (e.g., "5:30/km")
 - **Heart Rate**: Always presented as "XXX bpm" (e.g., "145 bpm")
 - **Elevation**: Always presented as "XXX m" (e.g., "50 m")
+- **Split-Specific**: Split distances in raw data are in meters (e.g., 500.0) — LLM always converts to kilometres in answers
 - **Decimal Separator**: Always uses dot (.) in numeric presentations
 
 See `documentation/PROJECT.md` for full project documentation.

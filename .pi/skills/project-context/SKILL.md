@@ -21,10 +21,10 @@ A personal AI-powered data assistant for Garmin running data, built by Oliver Fl
 | Layer | Technology |
 |---|---|
 | UI | Streamlit (`app.py` orchestrator + `pages/chat.py`, `pages/config.py`, `pages/log.py`, `pages/sql_browser.py`, `pages/login.py`) |
-| Query engine | DuckDB (queries `data.parquet`) |
+| Query engine | DuckDB (queries `data.parquet` and `splits.parquet`) |
 | LLM | OpenAI-compatible API (default: Mistral via `https://api.mistral.ai/v1`) |
 | Charts | matplotlib (`exec()`-based, headless `Agg` backend) |
-| Data | Garmin Connect CSV export → auto-converted to Parquet |
+| Data | Garmin Connect CSV export → auto-converted to Parquet; **Split data in separate files** |
 | Deployment | Docker → GHCR → Hetzner VPS via Traefik reverse proxy |
 
 ---
@@ -36,18 +36,19 @@ ofl-running-analysis/
 ├── app.py                    # Thin orchestrator: auth check, startup cache, st.navigation()
 ├── pages/
 │   ├── chat.py               # Main chat UI (all conversation logic)
-│   ├── config.py             # Config page: model selector, data upload/download, prompt & query editor
+│   ├── config.py             # Config page: model selector, data upload/download, prompt & query editor, **Garmin sync**
 │   ├── log.py                # Log viewer page (level filter, refresh, clear)
 │   ├── login.py              # Login page (served when APP_PASSWORD is set and user is unauthenticated)
 │   └── sql_browser.py        # SQL Browser page (editor, sample queries, schema sidebar, CSV download)
 ├── src/
-│   ├── core.py               # ALL shared logic: DuckDB, LLM calls, chart rendering
+│   ├── core.py               # ALL shared logic: DuckDB, LLM calls, chart rendering, **schema includes splits table**
 │   ├── prompt_manager.py     # Prompt loading, saving, rendering, reverting
 │   ├── query_manager.py      # Pre-defined query loading/saving/reverting + QUERY_META
 │   ├── data_dictionary_manager.py  # data_dictionary/default.md load/save/revert
 │   ├── business_glossary_manager.py# business_glossary/default.md load/save/revert
 │   ├── ui_utils.py           # Shared UI helpers: password gate, prompt history, PDF export
-│   └── query_assistant.py    # CLI entry point
+│   ├── query_assistant.py    # CLI entry point
+│   └── garmin_client.py      # **Garmin Connect API integration (sync activities + splits)**
 ├── prompts/                  # LLM prompt files (Markdown, {placeholder} syntax)
 │   ├── sql_guidelines.md     # Shared DuckDB SQL rules block
 │   ├── generate_sql.md       # SQL generation
@@ -63,13 +64,16 @@ ofl-running-analysis/
 │   ├── default_queries/      # query_1.md … query_5.md (pre-defined sidebar queries)
 │   └── user/                 # User overrides (gitignored)
 ├── data_dictionary/
-│   └── default.md            # Column names, types, descriptions (plain Markdown)
+│   └── default.md            # Column names, types, descriptions (plain Markdown) - **includes split data**
 ├── business_glossary/
-│   └── default.md            # Running-specific terms and Garmin metric names
+│   └── default.md            # Running-specific terms and Garmin metric names - **includes split terms**
 ├── .streamlit/
 │   └── config.toml           # maxUploadSize = 2048
-├── data.csv                  # Garmin running export (source of truth, baked into Docker image)
-├── data.parquet              # Auto-generated from data.csv on startup
+├── data_files/               # **Data subfolder for cleaner project structure**
+│   ├── data.csv              # Garmin running export (source of truth, baked into Docker image)
+│   ├── data.parquet          # Auto-generated from data.csv on startup
+│   ├── splits.csv            # **Split/lap data for each activity**
+│   └── splits.parquet        # **Auto-generated from splits.csv**
 ├── documentation/
 │   ├── PROJECT.md            # Full project documentation
 │   ├── DEPLOYMENT.md         # Full deployment guide
@@ -87,14 +91,14 @@ ofl-running-analysis/
 
 ```
 User Question
-  → ensure_parquet()               CSV→Parquet if data.csv is newer
-  → get_schema()                   Column names/types + 5 sample rows → context for LLM
+  → ensure_parquet()               CSV→Parquet if data.csv is newer; **also converts splits.csv→splits.parquet**
+  → get_schema()                   Column names/types + 5 sample rows → context for LLM; **automatically includes splits table**
   [Chat Mode ON?]
     → classify_intent()            LLM classifies: data_question / followup / general
       ├─ followup → formulate_followup_answer()   answers from last result, skip SQL
       ├─ general  → formulate_general_answer()    conversational reply, skip SQL
       └─ data_question → continues below
-  → generate_sql()                 LLM writes DuckDB SQL (temperature=0)
+  → generate_sql()                 LLM writes DuckDB SQL (temperature=0); **can query both data and splits tables**
   → run_query_with_retries()       DuckDB executes SQL; on error calls fix_sql() up to 3×
   → format_result_for_prompt()     truncates to 200 rows for LLM injection
   → formulate_answer()             LLM writes structured answer (Facts/Summary/Analysis/Suggestions)
@@ -109,18 +113,23 @@ All LLM calls use `st.session_state.selected_model` (controlled by `MODEL_SELECT
 
 ## Data
 
-- **Source:** Garmin Connect activity CSV export
-- **Rows:** 358 running activities, Oct 2023 – Aug 2026
+- **Source:** Garmin Connect activity CSV export or **direct API sync with splits**
+- **Rows:** 1312+ running activities, Oct 2023 – Sep 2026
+- **Splits:** 24,000+ split/lap records across all activities
 - **Locations:** Hamburg (majority), Gremersdorf, Kungälv
+- **File Organization:** All data files in `data_files/` subfolder
 
 ### Key Columns (from `data_dictionary/default.md`)
 
+**Activities Table (`data.csv` / `data.parquet`):**
+
 | Column | Type | Notes |
 |---|---|---|
+| activity_id | string | **Foreign key to splits table** |
 | Activity Type | string | Running, Cycling, Walking, Other |
 | Date | datetime | YYYY-MM-DD HH:MM:SS |
 | Title | string | Activity name |
-| Distance | float | km; CSV uses `,` decimal → `REPLACE(Distance, ',', '.')` in SQL |
+| Distance | float | **meters in raw data, present as km in answers**; CSV uses `,` decimal → `REPLACE(Distance, ',', '.')` in SQL |
 | Time / Moving Time / Elapsed Time | duration | HH:MM:SS |
 | Avg HR / Max HR | int | bpm |
 | Avg Pace / Best Pace | duration | MM:SS per km |
@@ -135,9 +144,29 @@ All LLM calls use `st.session_state.selected_model` (controlled by `MODEL_SELECT
 | Number of Laps | int | |
 | Min/Max Elevation | int | meters |
 
+**Splits Table (`splits.csv` / `splits.parquet`):**
+
+| Column | Type | Notes |
+|---|---|---|
+| activity_id | string | **Links to activities table** |
+| split_number | int | Sequential split number (1, 2, 3, ...) |
+| split_distance_m | float | **meters in raw data, present as km in answers** |
+| split_time_s | float | Duration in seconds |
+| avg_hr / max_hr | int | bpm |
+| start_time | string | Split start timestamp |
+| avg_pace | float | Speed in m/s (convert to MM:SS/km) |
+| avg_cadence / max_cadence | float | steps/min |
+| avg_stride_length | float | meters |
+| elevation_gain_m / elevation_loss_m | float | meters |
+| calories | int | kcal |
+| lap_index | int | Garmin lap number |
+| intensity_type | string | INTERVAL, ACTIVE, WARMUP, COOLDOWN |
+| message_index | int | Garmin message index |
+
 **CSV quirks:**
 - Decimal separator is `,` → use `TRY_CAST(REPLACE("Distance", ',', '.') AS DOUBLE)`
 - `Body Battery Drain` contains values like `'-15` → loaded with `ignore_errors=true`
+- **Split distances in meters** → LLM converts to km in answers (divide by 1000)
 
 ---
 
@@ -149,15 +178,26 @@ OPENAI_BASE_URL=https://api.mistral.ai/v1
 OPENAI_MODEL=mistral-medium-latest
 APP_PASSWORD=<password>          # enables password gate in web UI
 DOMAIN=ofl-running.duckdns.org   # server .env only
+GARMIN_EMAIL=<email>            # Required for Garmin Connect sync
+GARMIN_PASSWORD=<password>      # Required for Garmin Connect sync
 ```
 
 Script constants in `src/core.py`:
 ```python
-CSV_FILE = "data.csv"
-PARQUET_FILE = "data.parquet"
+DATA_DIR = "data_files"
+CSV_FILE = f"{DATA_DIR}/data.csv"
+PARQUET_FILE = f"{DATA_DIR}/data.parquet"
+SPLITS_CSV_FILE = f"{DATA_DIR}/splits.csv"
+SPLITS_PARQUET_FILE = f"{DATA_DIR}/splits.parquet"
 MODEL = os.getenv("OPENAI_MODEL", "gpt-4o")
 MODEL_SELECTION_POSSIBLE = os.getenv("MODEL_SELECTION_POSSIBLE", "").strip().lower() == "true"
 LLM_RESULT_ROW_LIMIT = 200
+```
+
+Garmin Connect Sync constants in `src/garmin_client.py`:
+```python
+DEFAULT_LIMIT = 10000      # Max activities to fetch
+BATCH_SIZE = 100          # Activities per API call
 ```
 
 ---
@@ -208,26 +248,34 @@ docker compose ps
 
 ## Key Design Decisions
 
-- **DuckDB** — reads Parquet/CSV directly, no DB setup needed
-- **Parquet** — 3–10× faster queries than CSV, auto-regenerated when `data.csv` is newer
-- **Schema passed to LLM** — column names, types, and 5 sample rows improve SQL generation
+- **DuckDB** — reads Parquet/CSV directly, no DB setup needed; **queries both data and splits tables**
+- **Parquet** — 3–10× faster queries than CSV, auto-regenerated when CSV is newer
+- **Schema passed to LLM** — column names, types, and 5 sample rows improve SQL generation; **automatically includes splits table**
 - **SQL retry loop** — LLM receives broken SQL + error and self-corrects, up to 3 attempts
 - **Model selector** — fetches live from provider API, filters out non-chat models; visibility controlled by `MODEL_SELECTION_POSSIBLE` env flag
 - **Chat Mode** — `classify_intent()` routes each question; followup/general skip SQL entirely
 - **Follow-up suggestions** — `generate_followup_suggestions()` returns 3 AI-suggested questions as clickable pills after each data answer
 - **PDF export** — `build_pdf_export()` in `src/ui_utils.py`; per-answer download button in `app.py`
-- **Business Glossary** — `business_glossary/default.md` injected into `generate_sql` and `formulate_answer` as `{business_glossary}`
+- **Business Glossary** — `business_glossary/default.md` injected into `generate_sql` and `formulate_answer` as `{business_glossary}`; **includes split-related terms**
+- **Data Dictionary** — `data_dictionary/default.md` includes **split data column definitions**
 - **SQL Browser** — `pages/sql_browser.py` with editor, sample queries, schema sidebar, CSV download
 - **Log Viewer** — `pages/log.py` with level filtering, refresh, and clear
 - **Chart via `exec()`** — generated code patched before exec to fix known LLM mistakes (e.g. `set_formatter` → `set_major_formatter`)
 - **Password gate** — optional `APP_PASSWORD` prevents unauthenticated API cost abuse
 - **`data.csv` baked into image** — no volume mount needed; deploy script handles updates
+- **Garmin Connect Sync** — `src/garmin_client.py` handles authentication, pagination, **split data fetching**, and European decimal format conversion
+- **Progress Display** — Text-only status updates with clear phase separation (X/Y format) and reset counters
+- **Split Data Organization** — All data files in `data_files/` subfolder; splits linked to activities by `activity_id`
+- **Raw Data Preservation** — Distances stored in meters; **LLM always converts to kilometres in answers**
 
 ---
 
 ## Standing Rules
 
 - **Whenever `documentation/PROJECT.md` is updated, `README.md` must also be updated** to stay in sync. Both files are the public-facing and internal-facing views of the same project state — they must never diverge.
+- **All data files must be in `data_files/` subfolder** — cleaner project structure
+- **Raw distances remain in meters** — LLM always converts to kilometres in answers
+- **Split data linked by `activity_id`** — foreign key relationship between activities and splits tables
 
 ---
 
@@ -235,7 +283,8 @@ docker compose ps
 
 - Full project docs: `documentation/PROJECT.md`
 - Deployment guide: `documentation/DEPLOYMENT.md`
-- Data dictionary: `data_dictionary/default.md`
-- Business glossary: `business_glossary/default.md`
+- Data dictionary: `data_dictionary/default.md` — **includes split data column definitions**
+- Business glossary: `business_glossary/default.md` — **includes split-related terms**
 - Prompt files: `prompts/*.md`
+- Garmin client: `src/garmin_client.py` — **handles split data fetching and sync**
 - Deprecated/historical docs: `documentation/_deprecated/` (ignore when updating docs)
