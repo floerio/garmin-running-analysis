@@ -129,10 +129,19 @@ class TestGarminPythonClient:
                 {'activityId': '6', 'activityName': 'Another Run', 'activityType': {'type': 'running'}},
             ]
             
-            mock_garmin_instance.get_activities.return_value = mock_activities
+            # Mock get_activities to return our data on first call, then empty to stop pagination
+            # The method will call get_activities(0, 100) first, then get_activities(100, 100) which should return empty
+            def mock_get_activities(start, limit):
+                if start == 0:
+                    return mock_activities  # First call returns our data
+                else:
+                    return []  # Subsequent calls return empty to stop pagination
+            
+            mock_garmin_instance.get_activities.side_effect = mock_get_activities
             
             counts = client.get_activity_counts_by_type()
             
+            # Should count correctly: 3 running, 1 cycling, 1 walking, 1 swimming
             assert counts == {
                 'running': 3,
                 'cycling': 1,

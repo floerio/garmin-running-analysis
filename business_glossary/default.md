@@ -8,7 +8,7 @@ ambiguous questions and map them to the right columns in the data.
 
 ## Formatting Conventions for Answers
 
-**Distance Units:** Always present running distances in **kilometres (km)**. Never use meters for running activities unless the user explicitly asks for meters. Convert any meter values to kilometres (divide by 1000). Format with 1-2 decimal places (e.g., "14.2 km", "8.76 km").
+**Distance Units:** Always present running distances in **kilometres (km)**. **IMPORTANT:** The raw Garmin data contains distances in meters (e.g., 14200 = 14.2 km). Always convert to kilometres by dividing by 1000 before presenting in answers. Never present running distances in meters in final answers. Format with 1-2 decimal places (e.g., "14.2 km", "8.76 km").
 
 **Pace Format:** Present pace as **MM:SS per km** (e.g., "5:30/km", "4:45/km"). This is the standard format runners understand.
 

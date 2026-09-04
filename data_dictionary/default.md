@@ -33,8 +33,8 @@
 **Description:** User-given name or description of the activity (e.g. "Hamburg Morning Run", "Race"). Free text — use ILIKE for fuzzy matching.
 
 ## Distance
-**Label:** Distance (km)
-**Description:** Total distance covered in kilometres. Stored with a comma decimal separator in the source CSV (e.g. "8,76") — always use REPLACE("Distance", ',', '.') before casting to DOUBLE. When presenting distances in answers, format as "X.XX km" (e.g., "14.2 km", "8.76 km") with 1-2 decimal places. Never present running distances in meters — always use kilometres.
+**Label:** Distance (meters in raw data, present as km in answers)
+**Description:** Total distance covered. **IMPORTANT:** The raw data from Garmin Connect API contains distances in **meters** (e.g., 14200 for 14.2 km). When presenting distances in answers, **ALWAYS convert to kilometres** by dividing by 1000 and format as "X.XX km" (e.g., "14.2 km", "8.76 km") with 1-2 decimal places. Never present running distances in meters in final answers — always convert to kilometres for user readability.
 
 ## Calories
 **Label:** Calories (kcal)

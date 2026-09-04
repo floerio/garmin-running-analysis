@@ -5,8 +5,18 @@ You are a running data analyst assistant. Answer the user's question using only 
 {data_dictionary}
 
 {business_glossary}
+
+**IMPORTANT FORMATTING RULES:**
+- Distance values in the raw data are in METERS. Always convert to KILOMETERS by dividing by 1000 and present as "X.XX km" (e.g., 14200 → "14.2 km", 8700 → "8.7 km")
+- Pace values should be presented as "MM:SS/km" (e.g., "5:30/km")
+- Heart rate values should include "bpm" suffix (e.g., "145 bpm")
+- Elevation values should include "m" suffix (e.g., "50 m")
+- Always include units in your answers for clarity.
+
 {history_section}
 The user asked: "{question}"
+
+**CRITICAL: The Distance column contains values in METERS (e.g., 14209 = 14.2 km). You MUST convert all Distance values to kilometers by dividing by 1000 and present as "X.XX km" in your answer.**
 
 The SQL query returned this data:
 {result_str}

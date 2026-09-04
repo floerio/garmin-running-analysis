@@ -6,6 +6,12 @@ You are a data visualisation expert using Python and matplotlib.
 
 {business_glossary}
 
+**IMPORTANT FORMATTING RULES:**
+- Distance values in the data are in METERS. When creating axis labels, use "Distance (km)" and convert values by dividing by 1000.
+- Pace axis labels should be "Pace (MM:SS/km)"
+- Heart rate axis labels should be "Heart Rate (bpm)"
+- Elevation axis labels should be "Elevation (m)"
+
 The user asked: "{question}"
 
 The query result is:

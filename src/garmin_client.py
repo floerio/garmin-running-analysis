@@ -255,24 +255,38 @@ class GarminPythonClient:
             return {}
         
         try:
-            # Use the main get_activities method which handles pagination properly
-            activities = self.get_activities(limit=max_total)
+            # Fetch raw activities from Garmin API (not formatted yet)
+            # We need the raw data for counting by type
+            all_activities = []
+            batch_size = 100
+            start = 0
+            consecutive_empty_batches = 0
+            max_consecutive_empty = 3
             
-            if not activities:
+            while start < max_total and consecutive_empty_batches < max_consecutive_empty:
+                batch = self.garmin_client.get_activities(start, batch_size)
+                if not batch or len(batch) == 0:
+                    consecutive_empty_batches += 1
+                    if consecutive_empty_batches >= max_consecutive_empty:
+                        break
+                    continue
+                
+                consecutive_empty_batches = 0
+                all_activities.extend(batch)
+                start += batch_size
+                
+                if len(batch) < batch_size:
+                    consecutive_empty_batches += 1
+            
+            logger.info(f"Fetched {len(all_activities)} total activities from Garmin")
+            
+            if not all_activities:
                 logger.warning("No activities fetched from Garmin")
                 return {}
             
-            logger.info(f"Fetched {len(activities)} total activities from Garmin")
-            
-            # Count activities by type
+            # Count activities by type from raw data
             type_counts = {}
-            for activity in activities:
-                # Debug: log the structure of the first activity
-                if len(type_counts) == 0:
-                    logger.debug(f"First activity keys: {list(activity.keys())}")
-                    if 'activityType' in activity:
-                        logger.debug(f"First activityType: {activity['activityType']}")
-                
+            for activity in all_activities:
                 # Extract activity type - handle different possible structures
                 activity_type = self._extract_activity_type(activity)
                 type_counts[activity_type] = type_counts.get(activity_type, 0) + 1
