@@ -209,6 +209,7 @@ garmin-running-analysis/
 │   ├── generate_sql.md
 │   ├── fix_sql.md
 │   ├── generate_chart_code.md
+│   ├── fix_chart_code.md
 │   ├── formulate_answer.md
 │   ├── suggest_followups.md
 │   ├── chat_intent.md
@@ -222,8 +223,11 @@ garmin-running-analysis/
 │   └── default.md
 ├── business_glossary/
 │   └── default.md
-├── data.csv                      # Garmin running export (baked into Docker image)
-├── data.parquet                  # Auto-generated from data.csv
+├── data_files/                   # Data subfolder for cleaner structure
+│   ├── data.csv                  # Garmin running export (baked into Docker image)
+│   ├── data.parquet              # Auto-generated from data.csv
+│   ├── splits.csv                # Split/lap data for each activity
+│   └── splits.parquet            # Auto-generated from splits.csv
 ├── requirements.txt
 ├── Dockerfile
 ├── docker-compose.yml
