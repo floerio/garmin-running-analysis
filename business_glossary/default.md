@@ -108,6 +108,30 @@ ambiguous questions and map them to the right columns in the data.
 **Refers to:** Garmin's energy reserve metric.
 **Maps to:** `Body Battery Drain` — how much energy was consumed during the activity (negative values mean drain).
 
+## Split / Lap / Interval
+**Refers to:** A segment or portion of an activity, typically 500m or 1km for running.
+**Maps to:** Data in the `splits.csv` or `splits.parquet` table. Each activity can have multiple splits.
+**Notes:** Users may ask about "splits", "laps", "intervals", or "kilometre splits". Use the splits table to analyze performance within an activity.
+
+## Split Pace / Lap Pace
+**Refers to:** The pace for a specific split or lap of an activity.
+**Maps to:** `split_distance_m` and `split_time_s` in the splits table. Calculate pace as (split_time_s / split_distance_m) * 1000 to get seconds per km, then convert to MM:SS/km format.
+**Notes:** Split pace allows analysis of pace variation within a single activity.
+
+## Split Heart Rate / Lap Heart Rate
+**Refers to:** Heart rate during a specific split or lap.
+**Maps to:** `avg_hr` and `max_hr` in the splits table.
+
+## Split Analysis / Lap Analysis
+**Refers to:** Analysis of performance across different segments of an activity.
+**Maps to:** Queries joining the activities table with the splits table using `activity_id`.
+**Notes:** Use splits to identify where an athlete slowed down, sped up, or had heart rate changes during a run.
+
+## Negative Splits / Positive Splits
+**Refers to:** Running strategy where splits get faster (negative) or slower (positive) over time.
+**Maps to:** Compare `split_time_s` values across splits for the same activity. Negative splits mean each subsequent split is faster than the previous.
+**Notes:** A negative split race strategy means running the second half faster than the first half.
+
 ## Elevation / Ascent / Climb
 **Refers to:** Total height gained during a run.
 **Maps to:** `Total Ascent` (metres gained). Users may also ask about `Total Descent` for descent.

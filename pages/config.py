@@ -207,208 +207,114 @@ if st.button(":material/search: Check for new activities", width="stretch"):
             st.error(f"❌ Error checking for new activities: {e}")
             logger.error(f"Garmin sync check error: {e}")
 
-# Import new activities
-if st.button(":material/cloud_download: Import new activities", width="stretch"):
-    # Create a progress bar
-    progress_bar = st.progress(0)
-    status_text = st.empty()
-    
-    def update_progress(current, total, message):
-        """Update progress bar and status text."""
-        progress_percent = int((current / total) * 100)
-        progress_bar.progress(progress_percent / 100)
-        status_text.text(f"{message} ({current}/{total})")
-    
-    try:
-        with st.spinner("Syncing activities from Garmin Connect..."):
-            # Perform the sync with progress updates
-            success = core.sync_garmin_activities(progress_callback=update_progress)
-            
-            if success:
-                progress_bar.progress(100)
-                status_text.text("✅ Sync completed!")
-                st.success("🎉 Activities synced successfully!")
-                st.markdown("Your data has been updated with the latest activities from Garmin Connect")
-                
-                # Rerun to refresh the page with new data
-                st.rerun()
-            else:
-                st.error("❌ Failed to sync activities. Check logs for details.")
-            
-    except Exception as e:
-        st.error(f"❌ Error importing activities: {e}")
-        logger.error(f"Garmin sync import error: {e}")
-    finally:
-        # Clean up progress bar
-        progress_bar.empty()
-        status_text.empty()
-
-st.markdown("---")
-
-# Sync activities WITH splits (detailed data)
-st.subheader(":material/analytics: Sync Activities with Splits")
+# Sync Activities from Garmin
 st.markdown("""
-Fetch all activities from Garmin Connect including detailed split data (1km intervals).
-This provides more granular analysis capabilities but creates a separate splits table.
+Sync your running data from Garmin Connect. This includes both activity summaries and detailed split data (1km intervals).
 """)
 
-if st.button(":material/track_changes: Sync activities WITH splits", width="stretch"):
-    # Create a progress bar for split sync
-    progress_bar = st.progress(0)
-    status_text = st.empty()
-    
-    def update_progress(current, total, message):
-        """Update progress bar and status text."""
-        progress_percent = int((current / total) * 100)
-        progress_bar.progress(progress_percent / 100)
-        status_text.text(f"{message} ({current}/{total})")
-    
-    try:
-        with st.spinner("Syncing activities with splits from Garmin Connect..."):
-            # Import the split sync function
-            from src.garmin_client import sync_garmin_activities_with_splits
-            
-            # Perform the sync with splits
-            success = sync_garmin_activities_with_splits(progress_callback=update_progress)
-            
-            if success:
-                progress_bar.progress(100)
-                status_text.text("✅ Split sync completed!")
-                st.success("🎉 Activities and splits synced successfully!")
-                st.markdown("Your data now includes detailed split information for each activity")
-                
-                # Show split info
-                if os.path.exists("splits.csv"):
-                    splits_df = pd.read_csv("splits.csv")
-                    st.info(f"📊 Synced {len(splits_df)} total splits across all activities")
-                
-                # Rerun to refresh the page with new data
-                st.rerun()
-            else:
-                st.error("❌ Failed to sync activities with splits. Check logs for details.")
-                
-    except Exception as e:
-        st.error(f"❌ Error syncing activities with splits: {e}")
-        logger.error(f"Garmin split sync error: {e}")
+col_sync, col_rebuild = st.columns(2)
+
+with col_sync:
+    if st.button(":material/cloud_download: Sync New Activities", width="stretch"):
+        # Create a status text area (no progress bar, just text updates)
+        status_text = st.empty()
         
-        # Show debugging info
-        with st.expander("Debugging Information"):
-            st.text(f"Error details: {str(e)}")
-            st.text("Check the logs for more details")
-    finally:
-        # Clean up progress bar
-        progress_bar.empty()
-        status_text.empty()
-
-st.markdown("---")
-
-# Reload ALL data from Garmin (complete refresh)
-st.subheader(":material/refresh: Reload All Data from Garmin")
-st.markdown("""
-Completely replace your current data with a fresh download from Garmin Connect.
-This will backup your current data and then fetch ALL activities from Garmin.
-Use this if you suspect data corruption or formatting issues.
-""")
-
-if st.button(":material/download: Reload ALL activities from Garmin", width="stretch"):
-    # Create a progress bar for the full reload
-    progress_bar = st.progress(0)
-    status_text = st.empty()
-    
-    try:
-        with st.spinner("Reloading ALL activities from Garmin Connect..."):
-            # Initialize Garmin client
-            garmin_client = GarminPythonClient()
-            activity_sync = ActivitySync(garmin_client)
-            
-            # Update progress: Backup
-            progress_bar.progress(10)
-            status_text.text("📦 Creating backup of current data...")
-            
-            # Create backup of current data
-            if os.path.exists(core.CSV_FILE):
-                backup_dir = "backups"
-                os.makedirs(backup_dir, exist_ok=True)
-                timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-                backup_file = f"{backup_dir}/data_backup_before_reload_{timestamp}.csv"
-                import shutil
-                shutil.copy2(core.CSV_FILE, backup_file)
-                st.info(f"✅ Created backup: {backup_file}")
-            
-            # Update progress: Fetching
-            progress_bar.progress(20)
-            status_text.text("🔄 Fetching all activities from Garmin...")
-            
-            # Fetch ALL activities from Garmin
-            garmin_activities = garmin_client.get_activities(limit=10000)
-            
-            if garmin_activities:
-                # Update progress: Fetched
-                progress_bar.progress(50)
-                status_text.text(f"✅ Fetched {len(garmin_activities)} activities from Garmin")
+        def update_progress(message):
+            """Update status text with message."""
+            status_text.text(message)
+        
+        try:
+            with st.spinner("Syncing new activities from Garmin Connect..."):
+                # Import the split sync function
+                from src.garmin_client import sync_garmin_activities_with_splits
                 
-                # Convert all activities to CSV format
-                progress_bar.progress(60)
-                status_text.text("📝 Converting activities to CSV format...")
+                # Perform the sync - this will only add new activities and their splits
+                success = sync_garmin_activities_with_splits(progress_callback=update_progress, rebuild=False)
                 
-                all_rows = []
-                total_activities = len(garmin_activities)
-                
-                # Update progress during conversion
-                for i, activity in enumerate(garmin_activities):
-                    csv_row = activity_sync._convert_activity_to_csv_row(activity)
-                    all_rows.append(csv_row)
-                    
-                    # Update progress every 10% or for every 100 activities
-                    if i % max(1, total_activities // 10) == 0:
-                        progress_percent = 60 + int((i / total_activities) * 30)
-                        progress_bar.progress(progress_percent)
-                        status_text.text(f"📝 Converting activities... ({i+1}/{total_activities})")
-                
-                if all_rows:
-                    # Update progress: Saving
-                    progress_bar.progress(90)
-                    status_text.text("💾 Saving to CSV file...")
-                    
-                    # Create new dataframe with all activities
-                    new_df = pd.DataFrame(all_rows)
-                    
-                    # Save to CSV
-                    new_df.to_csv(core.CSV_FILE, index=False)
-                    
-                    # Update progress: Parquet
-                    progress_bar.progress(95)
-                    status_text.text("📊 Regenerating parquet file...")
-                    
-                    # Regenerate parquet file
-                    core.ensure_parquet(core.CSV_FILE, core.PARQUET_FILE)
-                    
-                    # Complete
+                if success:
                     progress_bar.progress(100)
-                    status_text.text("✅ Reload completed!")
+                    status_text.text("✅ Sync completed!")
+                    st.success("🎉 New activities and splits synced successfully!")
                     
-                    st.success(f"🎉 Successfully reloaded {len(all_rows)} activities from Garmin!")
-                    st.info("Your data has been completely refreshed from Garmin Connect")
+                    # Show sync info
+                    if os.path.exists("data_files/data.csv"):
+                        activities_df = pd.read_csv("data_files/data.csv")
+                        st.info(f"📊 Total activities: {len(activities_df)}")
+                    if os.path.exists("data_files/splits.csv"):
+                        splits_df = pd.read_csv("data_files/splits.csv")
+                        st.info(f"📊 Total splits: {len(splits_df)}")
                     
                     # Rerun to refresh the page with new data
                     st.rerun()
                 else:
-                    st.error("❌ No activities could be converted to CSV format")
-            else:
-                st.error("❌ No activities fetched from Garmin Connect")
-                
-    except Exception as e:
-        st.error(f"❌ Error reloading all activities: {e}")
-        logger.error(f"Garmin reload error: {e}")
+                    st.error("❌ Failed to sync activities. Check logs for details.")
+                    
+        except Exception as e:
+            st.error(f"❌ Error syncing activities: {e}")
+            logger.error(f"Garmin sync error: {e}")
+            
+            # Show debugging info
+            with st.expander("Debugging Information"):
+                st.text(f"Error details: {str(e)}")
+                st.text("Check the logs for more details")
+        finally:
+            # Clean up status text
+            status_text.empty()
+
+with col_rebuild:
+    if st.button(":material/refresh: Rebuild Database", width="stretch"):
+        # Create a status text area (no progress bar, just text updates)
+        status_text = st.empty()
         
-        # Show debugging info
-        with st.expander("Debugging Information"):
-            st.text(f"Error details: {str(e)}")
-            st.text("Check the logs for more details")
-    finally:
-        # Clean up progress bar
-        progress_bar.empty()
-        status_text.empty()
+        def update_progress(message):
+            """Update status text with message."""
+            status_text.text(message)
+        
+        try:
+            with st.spinner("Rebuilding database from Garmin Connect..."):
+                # Import the split sync function
+                from src.garmin_client import sync_garmin_activities_with_splits
+                
+                # Delete existing data files
+                for file_path in ["data.csv", "splits.csv", "data.parquet", "splits.parquet"]:
+                    if os.path.exists(file_path):
+                        os.remove(file_path)
+                        logger.info(f"Deleted {file_path}")
+                
+                st.info("🗑️ Deleted existing data files")
+                
+                # Perform the sync - this will create fresh files
+                success = sync_garmin_activities_with_splits(progress_callback=update_progress, rebuild=True)
+                
+                if success:
+                    progress_bar.progress(100)
+                    status_text.text("✅ Rebuild completed!")
+                    st.success("🎉 Database rebuilt successfully!")
+                    
+                    # Show rebuild info
+                    if os.path.exists("data_files/data.csv"):
+                        activities_df = pd.read_csv("data_files/data.csv")
+                        st.info(f"📊 Total activities: {len(activities_df)}")
+                    if os.path.exists("data_files/splits.csv"):
+                        splits_df = pd.read_csv("data_files/splits.csv")
+                        st.info(f"📊 Total splits: {len(splits_df)}")
+                    
+                    # Rerun to refresh the page with new data
+                    st.rerun()
+                else:
+                    st.error("❌ Failed to rebuild database. Check logs for details.")
+                    
+        except Exception as e:
+            st.error(f"❌ Error rebuilding database: {e}")
+            logger.error(f"Garmin rebuild error: {e}")
+            
+            # Show debugging info
+            with st.expander("Debugging Information"):
+                st.text(f"Error details: {str(e)}")
+                st.text("Check the logs for more details")
+        finally:
+            # Clean up status text
+            status_text.empty()
 
 st.markdown("---")
 

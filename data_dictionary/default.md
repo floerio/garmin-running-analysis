@@ -151,3 +151,87 @@
 ## Max Elevation
 **Label:** Maximum Elevation (m)
 **Description:** Highest elevation point reached during the activity, in metres above sea level.
+
+---
+
+## Split Data Table
+
+The `splits.csv` and `splits.parquet` files contain detailed split/lap data for each activity. Each split represents a segment of an activity (typically 500m or 1km for running).
+
+### Split Table Columns
+
+## activity_id
+**Label:** Activity ID
+**Description:** Unique identifier linking splits to their parent activity in the main activities table. Use this for JOIN operations between activities and splits tables.
+
+## split_number
+**Label:** Split Number
+**Description:** Sequential number of the split within the activity (1, 2, 3, ...).
+
+## split_distance_m
+**Label:** Split Distance (meters in raw data, present as km in answers)
+**Description:** Distance covered in this split. **IMPORTANT:** Raw data is in meters. When presenting in answers, **ALWAYS convert to kilometres** by dividing by 1000 and format as "X.XX km".
+
+## split_time_s
+**Label:** Split Time (seconds)
+**Description:** Duration of this split in seconds. Convert to MM:SS or HH:MM:SS format for presentation.
+
+## avg_hr
+**Label:** Average Heart Rate (bpm)
+**Description:** Average heart rate during this split in beats per minute.
+
+## max_hr
+**Label:** Maximum Heart Rate (bpm)
+**Description:** Peak heart rate during this split in beats per minute.
+
+## start_time
+**Label:** Split Start Time
+**Description:** Timestamp when this split started (ISO format from Garmin).
+
+## end_time
+**Label:** Split End Time
+**Description:** Timestamp when this split ended. May be empty if not provided by Garmin.
+
+## avg_pace
+**Label:** Average Pace (m/s)
+**Description:** Average speed in meters per second during this split. Convert to MM:SS/km format for presentation using pace conversion functions.
+
+## avg_cadence
+**Label:** Average Cadence (spm)
+**Description:** Average running cadence (steps per minute) during this split.
+
+## max_cadence
+**Label:** Maximum Cadence (spm)
+**Description:** Peak cadence during this split.
+
+## avg_stride_length
+**Label:** Average Stride Length (m)
+**Description:** Average stride length in meters during this split.
+
+## elevation_gain_m
+**Label:** Split Elevation Gain (m)
+**Description:** Elevation gained during this split in meters.
+
+## elevation_loss_m
+**Label:** Split Elevation Loss (m)
+**Description:** Elevation lost during this split in meters.
+
+## calories
+**Label:** Split Calories (kcal)
+**Description:** Calories burned during this split.
+
+## steps
+**Label:** Split Steps
+**Description:** Number of steps taken during this split.
+
+## lap_index
+**Label:** Lap Index
+**Description:** Lap number from Garmin (may differ from split_number).
+
+## intensity_type
+**Label:** Intensity Type
+**Description:** Garmin's classification of the split intensity (e.g., "INTERVAL", "ACTIVE", "WARMUP", "COOLDOWN").
+
+## message_index
+**Label:** Message Index
+**Description:** Index from Garmin's message system for this split.

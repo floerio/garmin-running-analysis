@@ -36,8 +36,11 @@ client = OpenAI(
     base_url=os.getenv("OPENAI_BASE_URL"),
 )
 
-CSV_FILE = "data.csv"
-PARQUET_FILE = "data.parquet"
+DATA_DIR = "data_files"
+CSV_FILE = f"{DATA_DIR}/data.csv"
+PARQUET_FILE = f"{DATA_DIR}/data.parquet"
+SPLITS_CSV_FILE = f"{DATA_DIR}/splits.csv"
+SPLITS_PARQUET_FILE = f"{DATA_DIR}/splits.parquet"
 MODEL = os.getenv("OPENAI_MODEL", "gpt-4o")
 MODEL_SELECTION_POSSIBLE = os.getenv("MODEL_SELECTION_POSSIBLE", "").strip().lower() == "true"
 
@@ -75,6 +78,9 @@ def get_available_models() -> list[str]:
 
 # ── Step 0: Convert CSV to Parquet if needed ─────────────────────────────────
 def ensure_parquet(csv_file: str = CSV_FILE, parquet_file: str = PARQUET_FILE) -> str:
+    # Ensure data directory exists
+    os.makedirs(DATA_DIR, exist_ok=True)
+    
     csv_mtime = os.path.getmtime(csv_file)
     parquet_exists = os.path.exists(parquet_file)
     parquet_mtime = os.path.getmtime(parquet_file) if parquet_exists else 0
@@ -87,18 +93,17 @@ def ensure_parquet(csv_file: str = CSV_FILE, parquet_file: str = PARQUET_FILE) -
         )
         
         # Also convert splits.csv if it exists
-        if os.path.exists("splits.csv"):
-            splits_parquet_file = "splits.parquet"
-            splits_csv_mtime = os.path.getmtime("splits.csv")
-            splits_parquet_exists = os.path.exists(splits_parquet_file)
-            splits_parquet_mtime = os.path.getmtime(splits_parquet_file) if splits_parquet_exists else 0
+        if os.path.exists(SPLITS_CSV_FILE):
+            splits_csv_mtime = os.path.getmtime(SPLITS_CSV_FILE)
+            splits_parquet_exists = os.path.exists(SPLITS_PARQUET_FILE)
+            splits_parquet_mtime = os.path.getmtime(SPLITS_PARQUET_FILE) if splits_parquet_exists else 0
             
             if not splits_parquet_exists or splits_csv_mtime > splits_parquet_mtime:
                 con.execute(
-                    f"COPY (SELECT * FROM read_csv_auto('splits.csv', sample_size=-1, ignore_errors=true)) "
-                    f"TO '{splits_parquet_file}' (FORMAT PARQUET)"
+                    f"COPY (SELECT * FROM read_csv_auto('{SPLITS_CSV_FILE}', sample_size=-1, ignore_errors=true)) "
+                    f"TO '{SPLITS_PARQUET_FILE}' (FORMAT PARQUET)"
                 )
-                return f"Converted {csv_file} → {parquet_file} and splits.csv → {splits_parquet_file}"
+                return f"Converted {csv_file} → {parquet_file} and {SPLITS_CSV_FILE} → {SPLITS_PARQUET_FILE}"
         
         return f"Converted {csv_file} → {parquet_file}"
     return f"Using existing {parquet_file}"
@@ -306,9 +311,9 @@ def get_schema(parquet_file: str = PARQUET_FILE) -> str:
     
     # Check if splits table exists and add it to the schema
     splits_schema = ""
-    if os.path.exists("splits.parquet"):
+    if os.path.exists(SPLITS_PARQUET_FILE):
         try:
-            con.execute(f"CREATE VIEW splits AS SELECT * FROM read_parquet('splits.parquet')")
+            con.execute(f"CREATE VIEW splits AS SELECT * FROM read_parquet('{SPLITS_PARQUET_FILE}')")
             splits_col_info_df = con.execute("DESCRIBE splits").df()
             splits_col_info = ", ".join(f"{row['column_name']} ({row['column_type']})" for _, row in splits_col_info_df.iterrows())
             splits_sample = con.execute("SELECT * FROM splits LIMIT 5").df().to_string(index=False)
