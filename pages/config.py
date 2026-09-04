@@ -2,6 +2,8 @@
 import os
 import logging
 import streamlit as st
+from datetime import datetime
+import pandas as pd
 
 from src import core
 from src import prompt_manager
@@ -207,12 +209,24 @@ if st.button(":material/search: Check for new activities", width="stretch"):
 
 # Import new activities
 if st.button(":material/cloud_download: Import new activities", width="stretch"):
-    with st.spinner("Syncing activities from Garmin Connect..."):
-        try:
-            # Perform the sync
-            success = core.sync_garmin_activities()
+    # Create a progress bar
+    progress_bar = st.progress(0)
+    status_text = st.empty()
+    
+    def update_progress(current, total, message):
+        """Update progress bar and status text."""
+        progress_percent = int((current / total) * 100)
+        progress_bar.progress(progress_percent / 100)
+        status_text.text(f"{message} ({current}/{total})")
+    
+    try:
+        with st.spinner("Syncing activities from Garmin Connect..."):
+            # Perform the sync with progress updates
+            success = core.sync_garmin_activities(progress_callback=update_progress)
             
             if success:
+                progress_bar.progress(100)
+                status_text.text("✅ Sync completed!")
                 st.success("🎉 Activities synced successfully!")
                 st.markdown("Your data has been updated with the latest activities from Garmin Connect")
                 
@@ -220,10 +234,124 @@ if st.button(":material/cloud_download: Import new activities", width="stretch")
                 st.rerun()
             else:
                 st.error("❌ Failed to sync activities. Check logs for details.")
+            
+    except Exception as e:
+        st.error(f"❌ Error importing activities: {e}")
+        logger.error(f"Garmin sync import error: {e}")
+    finally:
+        # Clean up progress bar
+        progress_bar.empty()
+        status_text.empty()
+
+st.markdown("---")
+
+# Reload ALL data from Garmin (complete refresh)
+st.subheader(":material/refresh: Reload All Data from Garmin")
+st.markdown("""
+Completely replace your current data with a fresh download from Garmin Connect.
+This will backup your current data and then fetch ALL activities from Garmin.
+Use this if you suspect data corruption or formatting issues.
+""")
+
+if st.button(":material/download: Reload ALL activities from Garmin", width="stretch"):
+    # Create a progress bar for the full reload
+    progress_bar = st.progress(0)
+    status_text = st.empty()
+    
+    try:
+        with st.spinner("Reloading ALL activities from Garmin Connect..."):
+            # Initialize Garmin client
+            garmin_client = GarminPythonClient()
+            activity_sync = ActivitySync(garmin_client)
+            
+            # Update progress: Backup
+            progress_bar.progress(10)
+            status_text.text("📦 Creating backup of current data...")
+            
+            # Create backup of current data
+            if os.path.exists(core.CSV_FILE):
+                backup_dir = "backups"
+                os.makedirs(backup_dir, exist_ok=True)
+                timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+                backup_file = f"{backup_dir}/data_backup_before_reload_{timestamp}.csv"
+                import shutil
+                shutil.copy2(core.CSV_FILE, backup_file)
+                st.info(f"✅ Created backup: {backup_file}")
+            
+            # Update progress: Fetching
+            progress_bar.progress(20)
+            status_text.text("🔄 Fetching all activities from Garmin...")
+            
+            # Fetch ALL activities from Garmin
+            garmin_activities = garmin_client.get_activities(limit=10000)
+            
+            if garmin_activities:
+                # Update progress: Fetched
+                progress_bar.progress(50)
+                status_text.text(f"✅ Fetched {len(garmin_activities)} activities from Garmin")
                 
-        except Exception as e:
-            st.error(f"❌ Error importing activities: {e}")
-            logger.error(f"Garmin sync import error: {e}")
+                # Convert all activities to CSV format
+                progress_bar.progress(60)
+                status_text.text("📝 Converting activities to CSV format...")
+                
+                all_rows = []
+                total_activities = len(garmin_activities)
+                
+                # Update progress during conversion
+                for i, activity in enumerate(garmin_activities):
+                    csv_row = activity_sync._convert_activity_to_csv_row(activity)
+                    all_rows.append(csv_row)
+                    
+                    # Update progress every 10% or for every 100 activities
+                    if i % max(1, total_activities // 10) == 0:
+                        progress_percent = 60 + int((i / total_activities) * 30)
+                        progress_bar.progress(progress_percent)
+                        status_text.text(f"📝 Converting activities... ({i+1}/{total_activities})")
+                
+                if all_rows:
+                    # Update progress: Saving
+                    progress_bar.progress(90)
+                    status_text.text("💾 Saving to CSV file...")
+                    
+                    # Create new dataframe with all activities
+                    new_df = pd.DataFrame(all_rows)
+                    
+                    # Save to CSV
+                    new_df.to_csv(core.CSV_FILE, index=False)
+                    
+                    # Update progress: Parquet
+                    progress_bar.progress(95)
+                    status_text.text("📊 Regenerating parquet file...")
+                    
+                    # Regenerate parquet file
+                    core.ensure_parquet(core.CSV_FILE, core.PARQUET_FILE)
+                    
+                    # Complete
+                    progress_bar.progress(100)
+                    status_text.text("✅ Reload completed!")
+                    
+                    st.success(f"🎉 Successfully reloaded {len(all_rows)} activities from Garmin!")
+                    st.info("Your data has been completely refreshed from Garmin Connect")
+                    
+                    # Rerun to refresh the page with new data
+                    st.rerun()
+                else:
+                    st.error("❌ No activities could be converted to CSV format")
+            else:
+                st.error("❌ No activities fetched from Garmin Connect")
+                
+    except Exception as e:
+        st.error(f"❌ Error reloading all activities: {e}")
+        logger.error(f"Garmin reload error: {e}")
+        
+        # Show debugging info
+        with st.expander("Debugging Information"):
+            st.text(f"Error details: {str(e)}")
+            st.text("Check the logs for more details")
+    finally:
+        # Clean up progress bar
+        progress_bar.empty()
+        status_text.empty()
 
 st.markdown("---")
 

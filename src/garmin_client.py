@@ -488,8 +488,13 @@ class ActivitySync:
         
         return new_activities
     
-    def sync_activities(self) -> bool:
-        """Sync activities from Garmin to local CSV."""
+    def sync_activities(self, progress_callback=None) -> bool:
+        """Sync activities from Garmin to local CSV.
+        
+        Args:
+            progress_callback: Optional function to call with progress updates.
+                              Function should accept (current, total, message) parameters.
+        """
         try:
             logger.info("Starting activity sync...")
             
@@ -499,26 +504,44 @@ class ActivitySync:
                 os.makedirs(os.path.dirname(self.backup_file), exist_ok=True)
                 shutil.copy2(self.csv_file, self.backup_file)
                 logger.info(f"Created backup: {self.backup_file}")
+                if progress_callback:
+                    progress_callback(10, 100, "Backup created")
             
             # Load existing
             existing_df = self._load_existing_activities()
             logger.info(f"Loaded {len(existing_df)} existing activities")
+            if progress_callback:
+                progress_callback(20, 100, f"Loaded {len(existing_df)} existing activities")
             
             # Fetch ALL activities from Garmin (not just the default 20)
+            if progress_callback:
+                progress_callback(30, 100, "Fetching activities from Garmin...")
             garmin_activities = self.client.get_activities(limit=10000)
             if not garmin_activities:
                 logger.warning("No activities fetched from Garmin")
+                if progress_callback:
+                    progress_callback(0, 100, "No activities fetched from Garmin")
                 return False
+            
+            if progress_callback:
+                progress_callback(50, 100, f"Fetched {len(garmin_activities)} activities from Garmin")
             
             # Find new
             new_activities = self._find_new_activities(garmin_activities, existing_df)
             logger.info(f"Found {len(new_activities)} new activities")
             
+            if progress_callback:
+                progress_callback(60, 100, f"Found {len(new_activities)} new activities")
+            
             if not new_activities:
                 logger.info("No new activities to sync")
+                if progress_callback:
+                    progress_callback(100, 100, "No new activities to sync")
                 return True
             
             # Convert and save
+            if progress_callback:
+                progress_callback(70, 100, f"Converting {len(new_activities)} new activities...")
             new_rows = [self._convert_activity_to_csv_row(activity) for activity in new_activities]
             
             if not existing_df.empty:
@@ -529,6 +552,10 @@ class ActivitySync:
             
             combined_df.to_csv(self.csv_file, index=False)
             logger.info(f"Successfully synced {len(new_activities)} activities to {self.csv_file}")
+            
+            if progress_callback:
+                progress_callback(100, 100, f"Successfully synced {len(new_activities)} activities")
+            
             return True
             
         except Exception as e:
@@ -536,12 +563,17 @@ class ActivitySync:
             return False
 
 
-def sync_garmin_activities():
-    """Main sync function."""
+def sync_garmin_activities(progress_callback=None):
+    """Main sync function.
+    
+    Args:
+        progress_callback: Optional function to call with progress updates.
+                          Function should accept (current, total, message) parameters.
+    """
     try:
         client = GarminPythonClient()
         sync = ActivitySync(client)
-        return sync.sync_activities()
+        return sync.sync_activities(progress_callback=progress_callback)
     except Exception as e:
         logger.error(f"Garmin sync error: {e}")
         return False
