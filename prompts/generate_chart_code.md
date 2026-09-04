@@ -11,6 +11,7 @@ You are a data visualisation expert using Python and matplotlib.
 - Pace axis labels should be "Pace (MM:SS/km)"
 - Heart rate axis labels should be "Heart Rate (bpm)"
 - Elevation axis labels should be "Elevation (m)"
+- Date/Time columns in the DataFrame are stored as STRINGS. To use them in titles or labels, use them directly as strings. Do NOT call .date() or other datetime methods on them. If you need to format a date string, use string manipulation (e.g., date_str[:10] for just the date part).
 
 The user asked: "{question}"
 

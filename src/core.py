@@ -590,6 +590,81 @@ def render_chart(code: str, question: str, result_df: pd.DataFrame):
         return None
 
 
+def render_chart_with_retries(code: str, question: str, result_df: pd.DataFrame, max_retries: int = 3, model: str = MODEL, prompts: Optional[dict] = None) -> Optional[plt.Figure]:
+    """Renders chart code with retry mechanism. If chart fails, asks LLM to fix the code and retries.
+    
+    Args:
+        code: Chart code to execute
+        question: User's question
+        result_df: The query result DataFrame
+        max_retries: Maximum number of retry attempts
+        model: LLM model to use
+        prompts: Optional prompts dict
+    
+    Returns:
+        matplotlib Figure or None if all retries fail
+    """
+    if prompts is None:
+        prompts = PROMPTS
+    
+    attempts_log = []
+    for attempt in range(1, max_retries + 1):
+        fig = render_chart(code, question, result_df)
+        if fig is not None:
+            return fig
+        
+        attempts_log.append(f"Chart rendering attempt {attempt}/{max_retries} failed")
+        
+        # Try to fix the chart code
+        if attempt < max_retries:
+            try:
+                fixed_code = fix_chart_code(code, attempts_log[-1], model=model, prompts=prompts)
+                if fixed_code and fixed_code != code:
+                    code = fixed_code
+                    logger.info(f"Fixed chart code on attempt {attempt}")
+            except Exception as e:
+                logger.warning(f"Failed to fix chart code: {e}")
+                break
+    
+    logger.error(f"Chart rendering failed after {max_retries} attempts. Final code:\n{code}")
+    return None
+
+
+def fix_chart_code(code: str, error: str, model: str = MODEL, prompts: Optional[dict] = None) -> Optional[str]:
+    """Fix broken chart code using the LLM.
+    
+    Args:
+        code: The broken chart code
+        error: The error message
+        model: LLM model to use
+        prompts: Optional prompts dict
+    
+    Returns:
+        Fixed chart code or None
+    """
+    if prompts is None:
+        prompts = PROMPTS
+    
+    try:
+        rendered = prompt_manager.render(
+            "fix_chart_code",
+            prompts,
+            code=code,
+            error=error,
+        )
+        result = call_llm(rendered, model=model)
+        # Extract code from response
+        result = result.strip()
+        if result.startswith("```python") or result.startswith("```"):
+            result = result.split("```")[1].strip()
+        if result.startswith("python"):
+            result = result[6:].strip()
+        return result if result else None
+    except Exception as e:
+        logger.error(f"Failed to fix chart code: {e}")
+        return None
+
+
 # ── Step 5: LLM formulates a nice answer ─────────────────────────────────────
 def formulate_answer(question: str, result_df: pd.DataFrame, history: Optional[list] = None, model: str = MODEL, prompts: Optional[dict] = None) -> str:
     """Generate a plain-English answer from query results.
@@ -743,7 +818,7 @@ def answer_question(question: str, schema: str, history: Optional[list] = None, 
     df, final_sql, attempts_log = run_query_with_retries(sql, schema, max_retries=max_retries, model=model, prompts=prompts)
     answer = formulate_answer(question, df, history=history, model=model, prompts=prompts)
     chart_code = generate_chart_code(question, df, model=model, prompts=prompts)
-    fig = render_chart(chart_code, question, df) if chart_code else None
+    fig = render_chart_with_retries(chart_code, question, df) if chart_code else None
     return {
         "sql": sql,
         "final_sql": final_sql,

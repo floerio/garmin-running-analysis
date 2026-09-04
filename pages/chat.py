@@ -123,7 +123,7 @@ def _render_chart_button(idx: int):
                     prompts=get_prompts(),
                 )
                 if chart_code:
-                    fig = core.render_chart(chart_code, item["question"], item["df"])
+                    fig = core.render_chart_with_retries(chart_code, item["question"], item["df"])
                     st.session_state.history[idx]["fig"] = fig
                     st.session_state.history[idx]["chart_on_demand"] = False
                     if fig is not None:
@@ -308,7 +308,7 @@ if question:
                         prompts=get_prompts(),
                     )
                     if chart_code:
-                        fig = core.render_chart(chart_code, question, df)
+                        fig = core.render_chart_with_retries(chart_code, question, df)
                         if fig is not None:
                             st.pyplot(fig)
                         else:
@@ -329,7 +329,7 @@ if question:
                             prompts=get_prompts(),
                         )
                         if chart_code:
-                            fig = core.render_chart(chart_code, question, df)
+                            fig = core.render_chart_with_retries(chart_code, question, df)
                             chart_on_demand = False
                             if fig is not None:
                                 st.pyplot(fig)

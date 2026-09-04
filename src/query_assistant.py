@@ -32,7 +32,7 @@ def handle(question: str, schema: str, prompts: dict = None):
     chart_code = core.generate_chart_code(question, df, prompts=prompts)
     if chart_code:
         print("📈 Rendering chart...")
-        fig = core.render_chart(chart_code, question, df)
+        fig = core.render_chart_with_retries(chart_code, question, df)
         if fig:
             plt.show()
         else:

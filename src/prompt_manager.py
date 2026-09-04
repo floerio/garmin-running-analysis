@@ -26,6 +26,7 @@ PROMPT_NAMES = [
     "generate_sql",
     "fix_sql",
     "generate_chart_code",
+    "fix_chart_code",
     "formulate_answer",
     "suggest_followups",
     "chat_intent",
@@ -71,6 +72,14 @@ PROMPT_META = {
             ("{result_str}", "The query result as a plain-text table (truncated to 200 rows)."),
             ("{data_dictionary}", "Injected shared block: human-readable column descriptions (see Data Dictionary in Config)."),
             ("{business_glossary}", "Injected shared block: domain terms and metric aliases (see Business Glossary in Config)."),
+        ],
+    },
+    "fix_chart_code": {
+        "title": "Chart Code Fixing",
+        "description": "Prompt sent to the LLM when chart code fails to execute. The LLM receives the broken code and error message and returns corrected code.",
+        "placeholders": [
+            ("{code}", "The chart code that failed."),
+            ("{error}", "The error message from chart execution."),
         ],
     },
     "formulate_answer": {
