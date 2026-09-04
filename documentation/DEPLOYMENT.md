@@ -30,7 +30,7 @@ Rather than installing a second reverse proxy (port conflict) or requiring root/
 network called `proxy`.
 
 Our app's container joins that same `proxy` network and exposes itself to Traefik via Docker
-labels (see `docker-compose.yml`). Traefik auto-discovers it, requests a Let's Encrypt cert for
+labels (see `deployment_docker/docker-compose.yml`). Traefik auto-discovers it, requests a Let's Encrypt cert for
 `ofl-running.duckdns.org`, and routes HTTPS traffic to it — no manual nginx/certbot config needed.
 
 ---
@@ -41,14 +41,14 @@ The app directory `~/apps/garmin-running-analysis/` contains only:
 
 | File | Purpose |
 |---|---|
-| `docker-compose.yml` | Defines the `app` service, Traefik routing labels, and the external `proxy` network |
+| `deployment_docker/docker-compose.yml` | Defines the `app` service, Traefik routing labels, and the external `proxy` network |
 | `.env` (**not in git**) | Production secrets: `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL`, `APP_PASSWORD`, `DOMAIN` |
 | `.env_example` | Documents required variables without real values |
-| `data.csv` | Persisted Garmin activity data (survives container rebuilds) |
+| `data_files/` | Persisted Garmin activity and split data (survives container rebuilds) |
 | `DEPLOYMENT.md` | This file |
 
-The image is built locally and pushed to the GitLab registry via `deploy.sh`. The server only
-needs `docker-compose.yml` and `.env` — no source code lives on the server.
+The image is built locally and pushed to the GitLab registry via `deployment_docker/deploy.sh`. The server only
+needs `deployment_docker/docker-compose.yml` and `.env` — no source code lives on the server.
 
 ---
 
@@ -67,7 +67,7 @@ needs `docker-compose.yml` and `.env` — no source code lives on the server.
 From your local machine, in the project directory:
 
 ```bash
-./deploy.sh
+./deployment_docker/deploy.sh
 ```
 
 This script:
@@ -101,14 +101,14 @@ nano ~/apps/garmin-running-analysis/.env
 cd ~/apps/garmin-running-analysis && docker compose up -d   # recreates container with new env
 ```
 
-### Updating data.csv on the server
+### Updating data on the server
 
-`data.csv` is persisted directly in `~/apps/garmin-running-analysis/` and mounted into the
-container at build time via `COPY data.csv ./` in the Dockerfile. To update it:
+All data files are persisted directly in `~/apps/garmin-running-analysis/data_files/` and mounted into the
+container at build time via `COPY data_files/ ./data_files/` in the `deployment_docker/Dockerfile`. To update them:
 
 ```bash
-scp data.csv ht2:~/apps/garmin-running-analysis/data.csv
-./deploy.sh   # rebuilds and redeploys with the new data
+scp -r data_files/ ht2:~/apps/garmin-running-analysis/
+./deployment_docker/deploy.sh   # rebuilds and redeploys with the new data
 ```
 
 ### Certificate renewal
@@ -119,6 +119,6 @@ Handled automatically by Traefik — no action needed.
 
 ## Known Limitations / Future Improvements
 
-- No automated CI/CD — deployment is manual via `deploy.sh`.
+- No automated CI/CD — deployment is manual via `deployment_docker/deploy.sh`.
 - No per-user rate limiting on OpenAI calls — the password gate prevents unauthenticated access,
   but a single authenticated user could still run up API costs with many questions.

@@ -17,7 +17,7 @@ COPY prompts/ ./prompts/
 COPY queries/ ./queries/
 COPY data_dictionary/ ./data_dictionary/
 COPY business_glossary/ ./business_glossary/
-COPY data.csv ./
+COPY data_files/ ./data_files/
 
 EXPOSE 8501
 

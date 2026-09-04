@@ -74,10 +74,11 @@ garmin-running-analysis/
 │   └── default.md                # Running terms, Garmin metric names, user phrasings - includes split terms
 ├── .streamlit/
 │   └── config.toml               # maxUploadSize = 2048
-├── Dockerfile
-├── docker-compose.yml
-├── .dockerignore
-├── deploy.sh                     # One-command deploy: build → push GHCR → pull & restart on VPS
+├── deployment_docker/
+│   ├── Dockerfile
+│   ├── docker-compose.yml
+│   ├── .dockerignore
+│   └── deploy.sh                 # One-command deploy: build → push GHCR → pull & restart on VPS
 ├── documentation/
 │   ├── DEPLOYMENT.md             # Deployment guide
 │   ├── PROJECT.md                # This file

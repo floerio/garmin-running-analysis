@@ -79,9 +79,10 @@ ofl-running-analysis/
 │   ├── PROJECT.md            # Full project documentation
 │   ├── DEPLOYMENT.md         # Full deployment guide
 │   └── feature_list/         # Feature backlog with per-feature implementation files
-├── Dockerfile
-├── docker-compose.yml
-├── deploy.sh                 # One-command deploy: build → push GHCR → pull & restart on VPS
+├── deployment_docker/
+│   ├── Dockerfile
+│   ├── docker-compose.yml
+│   └── deploy.sh                 # One-command deploy: build → push GHCR → pull & restart on VPS
 ├── requirements.txt          # openai, duckdb, pandas, python-dotenv, matplotlib, streamlit, reportlab
 └── .pi/skills/               # AI coding agent skills
 ```
@@ -209,14 +210,14 @@ BATCH_SIZE = 100          # Activities per API call
 |---|---|
 | Server | Hetzner VPS, SSH alias `ht2-cmd` (`46.224.167.17`), user `peter` |
 | App dir on server | `~/apps/ofl-running-analysis` |
-| Container image | see `docker-compose.yml` and `deploy.sh` for current image name |
+| Container image | see `deployment_docker/docker-compose.yml` and `deployment_docker/deploy.sh` for current image name |
 | Reverse proxy | Traefik at `~/traefik/` on `ht2-cmd`, external `proxy` Docker network |
 | TLS | Let's Encrypt via Traefik HTTP-01 challenge |
 | Docker Compose | v2 plugin (`docker compose`, no hyphen) |
 
 **Deploy command (from local Mac):**
 ```bash
-./deploy.sh   # build (linux/amd64) → push GHCR → SSH pull & restart
+./deployment_docker/deploy.sh   # build (linux/amd64) → push GHCR → SSH pull & restart
 ```
 
 **Day-to-day server ops:**
@@ -228,7 +229,7 @@ docker compose restart
 docker compose ps
 ```
 
-**`data.csv` is baked into the Docker image** — updating it requires a new `./deploy.sh`.
+**`data.csv` is baked into the Docker image** — updating it requires a new `./deployment_docker/deploy.sh`.
 
 ---
 

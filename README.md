@@ -178,7 +178,7 @@ All UI icons use Streamlit's `:material/icon_name:` syntax (Google Material Symb
 The app is containerized and deployed to a Hetzner VPS via GHCR and Traefik.
 
 ```bash
-./deploy.sh   # build (linux/amd64) → push GHCR → pull & restart on VPS
+./deployment_docker/deploy.sh   # build (linux/amd64) → push GHCR → pull & restart on VPS
 ```
 
 See [documentation/DEPLOYMENT.md](documentation/DEPLOYMENT.md) for the full setup guide.
@@ -229,9 +229,10 @@ garmin-running-analysis/
 │   ├── splits.csv                # Split/lap data for each activity
 │   └── splits.parquet            # Auto-generated from splits.csv
 ├── requirements.txt
-├── Dockerfile
-├── docker-compose.yml
-├── deploy.sh
+├── deployment_docker/
+│   ├── Dockerfile
+│   ├── docker-compose.yml
+│   └── deploy.sh
 └── documentation/
     ├── PROJECT.md                # Detailed project documentation
     ├── DEPLOYMENT.md             # Deployment guide
