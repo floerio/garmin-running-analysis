@@ -15,15 +15,32 @@ with st.sidebar:
     st.markdown("### :material/table: Schema")
     schema_df = st.session_state.get("schema_df")
     if schema_df is not None:
-        st.dataframe(
-            schema_df,
-            hide_index=True,
-            width='stretch',
-            column_config={
-                "Column": st.column_config.TextColumn("Column", width="medium"),
-                "Type":   st.column_config.TextColumn("Type",   width="small"),
-            },
-        )
+        # Check if schema_df has Table column (new format with splits)
+        if "Table" in schema_df.columns:
+            # Group by table and display each in its own collapsible expander
+            for table_name in schema_df["Table"].unique():
+                with st.expander(f"📊 {table_name.capitalize()} Table ({len(schema_df[schema_df['Table'] == table_name])} columns)"):
+                    table_schema = schema_df[schema_df["Table"] == table_name][["Column", "Type"]]
+                    st.dataframe(
+                        table_schema,
+                        hide_index=True,
+                        width='stretch',
+                        column_config={
+                            "Column": st.column_config.TextColumn("Column", width="medium"),
+                            "Type":   st.column_config.TextColumn("Type",   width="small"),
+                        },
+                    )
+        else:
+            # Old format - just display as before
+            st.dataframe(
+                schema_df,
+                hide_index=True,
+                width='stretch',
+                column_config={
+                    "Column": st.column_config.TextColumn("Column", width="medium"),
+                    "Type":   st.column_config.TextColumn("Type",   width="small"),
+                },
+            )
     else:
         st.caption("Schema not loaded — open the main page first.")
 

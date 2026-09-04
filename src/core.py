@@ -325,11 +325,24 @@ def get_schema(parquet_file: str = PARQUET_FILE) -> str:
 
 
 def get_schema_df(parquet_file: str = PARQUET_FILE) -> pd.DataFrame:
-    """Returns the schema as a clean DataFrame with columns: Column, Type."""
+    """Returns the schema as a clean DataFrame with columns: Column, Type, Table.
+    
+    Returns a DataFrame with schema information for both data and splits tables.
+    """
     con = duckdb.connect()
     con.execute(f"CREATE VIEW data AS SELECT * FROM read_parquet('{parquet_file}')")
     df = con.execute("DESCRIBE data").df()[["column_name", "column_type"]]
     df.columns = ["Column", "Type"]
+    df["Table"] = "data"
+    
+    # Add splits table schema if it exists
+    if os.path.exists(SPLITS_PARQUET_FILE):
+        con.execute(f"CREATE VIEW splits AS SELECT * FROM read_parquet('{SPLITS_PARQUET_FILE}')")
+        splits_df = con.execute("DESCRIBE splits").df()[["column_name", "column_type"]]
+        splits_df.columns = ["Column", "Type"]
+        splits_df["Table"] = "splits"
+        df = pd.concat([df, splits_df], ignore_index=True)
+    
     return df
 
 

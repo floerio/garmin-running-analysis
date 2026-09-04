@@ -78,14 +78,30 @@ with st.sidebar:
 
     with st.expander(":material/table: Schema"):
         if schema_df is not None:
-            st.dataframe(
-                schema_df,
-                hide_index=True,
-                column_config={
-                    "Column": st.column_config.TextColumn("Column", width="medium"),
-                    "Type": st.column_config.TextColumn("Type", width="small"),
-                },
-            )
+            # Check if schema_df has Table column (includes both data and splits)
+            if "Table" in schema_df.columns:
+                # Group by table and display each in its own collapsible expander
+                for table_name in schema_df["Table"].unique():
+                    with st.expander(f"📊 {table_name.capitalize()} Table ({len(schema_df[schema_df['Table'] == table_name])} columns)"):
+                        table_schema = schema_df[schema_df["Table"] == table_name][["Column", "Type"]]
+                        st.dataframe(
+                            table_schema,
+                            hide_index=True,
+                            column_config={
+                                "Column": st.column_config.TextColumn("Column", width="medium"),
+                                "Type": st.column_config.TextColumn("Type", width="small"),
+                            },
+                        )
+            else:
+                # Old format - just display as before
+                st.dataframe(
+                    schema_df,
+                    hide_index=True,
+                    column_config={
+                        "Column": st.column_config.TextColumn("Column", width="medium"),
+                        "Type": st.column_config.TextColumn("Type", width="small"),
+                    },
+                )
 
 
 # ── Per-history-item chart button ─────────────────────────────────────────────

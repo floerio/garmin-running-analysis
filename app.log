@@ -4916,3 +4916,80 @@ WHERE
 ORDER BY
     "Date" DESC
 LIMIT 1
+2026-09-05 00:19:39 [WARNING] SQL error (attempt 1/3): Invalid Input Error: Invalid type specifier "d" for formatting a value of type float
+SQL:
+SELECT
+    d."Date",
+    d."Title",
+    d."Distance" / 1000 AS distance_km,
+    s.split_number,
+    s.split_distance_m / 1000 AS split_distance_km,
+    s.split_time_s,
+    printf('%d:%02d', s.split_time_s / 60, s.split_time_s % 60) AS split_duration,
+    printf('%d:%02d', (s.split_time_s / (s.split_distance_m / 1000)) / 60, (s.split_time_s / (s.split_distance_m / 1000)) % 60) AS split_pace
+FROM
+    data d
+JOIN
+    splits s ON d.activity_id = s.activity_id
+WHERE
+    d."Activity Type" = 'Running'
+    AND d."Date" IN (
+        SELECT "Date"
+        FROM data
+        WHERE "Activity Type" = 'Running'
+        ORDER BY "Date" DESC
+        LIMIT 2
+    )
+ORDER BY
+    d."Date" DESC,
+    s.split_number
+2026-09-05 00:19:50 [ERROR] Chart rendering failed: 'str' object has no attribute 'date'
+Code:
+import matplotlib.pyplot as plt
+
+# Convert split_pace to seconds for proper sorting
+def pace_to_seconds(pace_str):
+    try:
+        if ':' in pace_str:
+            mins, secs = pace_str.split(':')
+            return int(mins) * 60 + int(secs)
+        return float(pace_str)
+    except:
+        return 0
+
+df['pace_seconds'] = df['split_pace'].apply(pace_to_seconds)
+
+# Create figure with two subplots (one for each run)
+fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(12, 8), sharex=True)
+
+# Get unique dates and titles
+dates = df['Date'].unique()
+titles = df['Title'].unique()
+
+# Plot each run separately
+for i, (date, title) in enumerate(zip(dates, titles)):
+    run_data = df[df['Date'] == date]
+    ax = ax1 if i == 0 else ax2
+
+    # Plot pace vs split number
+    ax.plot(run_data['split_number'], run_data['pace_seconds'], marker='o', linestyle='-', label=f'{date.date()} - {title}')
+
+    # Set y-axis to show pace in MM:SS format
+    def sec_to_mmss(sec):
+        mins = int(sec // 60)
+        secs = int(sec % 60)
+        return f"{mins}:{secs:02d}"
+
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda x, _: sec_to_mmss(x)))
+
+    # Customize the plot
+    ax.set_title(f'Pace per Split - {date.date()} ({title})')
+    ax.set_xlabel('Split Number')
+    ax.set_ylabel('Pace (MM:SS/km)')
+    ax.grid(True, alpha=0.3)
+    ax.legend()
+
+plt.tight_layout()
+
+plt.gcf().suptitle('Q: "visualize my pace in the last two runs"', fontsize=13, fontweight='bold', y=1.02)
+plt.tight_layout()
