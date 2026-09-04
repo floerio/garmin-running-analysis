@@ -17,6 +17,7 @@ variance) instead of manually reimplementing them.
 - Do NOT alias existing source columns that already have a name (e.g. do not write "Elapsed Time" AS duration). Use the original column name directly so chart code can reference it.
 - DuckDB's strftime argument order is strftime(format, date), e.g. strftime('%Y-%m', Date). Do NOT reverse the arguments.
 - `safe_pace_to_seconds` is a Python helper available only in chart code — it does NOT exist as a DuckDB function. Never call it in SQL. To work with pace columns in SQL, treat them as plain strings or extract minutes/seconds manually.
+- The database may include a 'splits' table with per-split/lap data. This table is linked to the 'data' table via the activity_id column. Use JOIN operations to combine activity-level and split-level data.
 
 Schema description for reference:
 {schema_description}

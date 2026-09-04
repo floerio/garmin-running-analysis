@@ -4657,3 +4657,198 @@ LIMIT 5;
 2026-09-04 23:16:04 [WARNING] mobile+cffi returned 429: GarminConnectTooManyRequestsError: Mobile login returned 429 — IP rate limited by Garmin
 2026-09-04 23:16:05 [WARNING] mobile+requests returned 429: GarminConnectTooManyRequestsError: Mobile login returned 429 — IP rate limited by Garmin
 2026-09-04 23:20:49 [ERROR] Garmin rebuild error: name 'progress_bar' is not defined
+2026-09-04 23:33:12 [WARNING] SQL error (attempt 1/3): Binder Error: No function matches the given name and argument types 'replace(DOUBLE, STRING_LITERAL, STRING_LITERAL)'. You might need to add explicit type casts.
+	Candidate functions:
+	replace(VARCHAR, VARCHAR, VARCHAR) -> VARCHAR
+
+
+LINE 5:     ROUND(TRY_CAST(REPLACE("Distance", ',', '.') AS DOUBLE) / 1000, 2) AS dist...
+                           ^
+SQL:
+SELECT
+    "Activity Type",
+    "Date",
+    "Title",
+    ROUND(TRY_CAST(REPLACE("Distance", ',', '.') AS DOUBLE) / 1000, 2) AS distance_km,
+    "Time",
+    "Avg Pace" AS avg_pace,
+    TRY_CAST(REPLACE("Avg HR", ',', '.') AS INTEGER) AS avg_hr_bpm,
+    TRY_CAST(REPLACE("Max HR", ',', '.') AS INTEGER) AS max_hr_bpm,
+    TRY_CAST(REPLACE("Total Ascent", ',', '.') AS INTEGER) AS total_ascent_m,
+    TRY_CAST(REPLACE("Total Descent", ',', '.') AS INTEGER) AS total_descent_m,
+    TRY_CAST(REPLACE("Calories", ',', '.') AS INTEGER) AS calories_kcal,
+    TRY_CAST(REPLACE("Avg Run Cadence", ',', '.') AS INTEGER) AS avg_cadence_spm,
+    TRY_CAST(REPLACE("Aerobic TE", ',', '.') AS DOUBLE) AS aerobic_te,
+    TRY_CAST(REPLACE("Training Stress Score®", ',', '.') AS DOUBLE) AS training_stress_score
+FROM
+    data
+ORDER BY
+    "Date" DESC
+LIMIT 1
+2026-09-04 23:33:15 [WARNING] SQL error (attempt 2/3): Binder Error: Referenced column "Aerobic TE" not found in FROM clause!
+Candidate bindings: "Moving Time", "Activity Type", "Avg HR"
+
+LINE 14:     TRY_CAST(REPLACE(CAST("Aerobic TE" AS VARCHAR), ',', '.') AS DOUBLE) AS aerobic_te...
+                                   ^
+SQL:
+SELECT
+    "Activity Type",
+    "Date",
+    "Title",
+    ROUND(TRY_CAST(REPLACE(CAST("Distance" AS VARCHAR), ',', '.') AS DOUBLE) / 1000, 2) AS distance_km,
+    "Time",
+    "Avg Pace" AS avg_pace,
+    TRY_CAST(REPLACE(CAST("Avg HR" AS VARCHAR), ',', '.') AS INTEGER) AS avg_hr_bpm,
+    TRY_CAST(REPLACE(CAST("Max HR" AS VARCHAR), ',', '.') AS INTEGER) AS max_hr_bpm,
+    TRY_CAST(REPLACE(CAST("Total Ascent" AS VARCHAR), ',', '.') AS INTEGER) AS total_ascent_m,
+    TRY_CAST(REPLACE(CAST("Total Descent" AS VARCHAR), ',', '.') AS INTEGER) AS total_descent_m,
+    TRY_CAST(REPLACE(CAST("Calories" AS VARCHAR), ',', '.') AS INTEGER) AS calories_kcal,
+    TRY_CAST(REPLACE(CAST("Avg Run Cadence" AS VARCHAR), ',', '.') AS INTEGER) AS avg_cadence_spm,
+    TRY_CAST(REPLACE(CAST("Aerobic TE" AS VARCHAR), ',', '.') AS DOUBLE) AS aerobic_te,
+    TRY_CAST(REPLACE(CAST("Training Stress Score" AS VARCHAR), ',', '.') AS DOUBLE) AS training_stress_score
+FROM
+    data
+ORDER BY
+    "Date" DESC
+LIMIT 1
+2026-09-04 23:40:01 [WARNING] SQL error (attempt 1/3): Binder Error: No function matches the given name and argument types 'replace(DOUBLE, STRING_LITERAL, STRING_LITERAL)'. You might need to add explicit type casts.
+	Candidate functions:
+	replace(VARCHAR, VARCHAR, VARCHAR) -> VARCHAR
+
+
+LINE 5:     ROUND(TRY_CAST(REPLACE("Distance", ',', '.') AS DOUBLE) / 1000, 2) AS dist...
+                           ^
+SQL:
+SELECT
+    "Activity Type",
+    "Date",
+    "Title",
+    ROUND(TRY_CAST(REPLACE("Distance", ',', '.') AS DOUBLE) / 1000, 2) AS distance_km,
+    "Time",
+    "Avg Pace" AS avg_pace,
+    "Best Pace" AS best_pace,
+    TRY_CAST(REPLACE("Avg HR", ',', '.') AS INTEGER) AS avg_hr_bpm,
+    TRY_CAST(REPLACE("Max HR", ',', '.') AS INTEGER) AS max_hr_bpm,
+    TRY_CAST(REPLACE("Calories", ',', '.') AS INTEGER) AS calories_kcal,
+    TRY_CAST(REPLACE("Total Ascent", ',', '.') AS INTEGER) AS total_ascent_m,
+    TRY_CAST(REPLACE("Total Descent", ',', '.') AS INTEGER) AS total_descent_m,
+    TRY_CAST(REPLACE("Avg Run Cadence", ',', '.') AS INTEGER) AS avg_cadence_spm,
+    TRY_CAST(REPLACE("Aerobic TE", ',', '.') AS DOUBLE) AS aerobic_te,
+    "Moving Time",
+    "Elapsed Time"
+FROM
+    data
+ORDER BY
+    "Date" DESC
+LIMIT 1;
+2026-09-04 23:40:04 [WARNING] SQL error (attempt 2/3): Binder Error: Referenced column "Best Pace" not found in FROM clause!
+Candidate bindings: "Avg Pace", "Distance", "Total Ascent", "Elapsed Time", "Steps"
+
+LINE 8:     "Best Pace" AS best_pace,
+            ^
+SQL:
+SELECT
+    "Activity Type",
+    "Date",
+    "Title",
+    ROUND(TRY_CAST(REPLACE(CAST("Distance" AS VARCHAR), ',', '.') AS DOUBLE) / 1000, 2) AS distance_km,
+    "Time",
+    "Avg Pace" AS avg_pace,
+    "Best Pace" AS best_pace,
+    TRY_CAST(REPLACE(CAST("Avg HR" AS VARCHAR), ',', '.') AS INTEGER) AS avg_hr_bpm,
+    TRY_CAST(REPLACE(CAST("Max HR" AS VARCHAR), ',', '.') AS INTEGER) AS max_hr_bpm,
+    TRY_CAST(REPLACE(CAST("Calories" AS VARCHAR), ',', '.') AS INTEGER) AS calories_kcal,
+    TRY_CAST(REPLACE(CAST("Total Ascent" AS VARCHAR), ',', '.') AS INTEGER) AS total_ascent_m,
+    TRY_CAST(REPLACE(CAST("Total Descent" AS VARCHAR), ',', '.') AS INTEGER) AS total_descent_m,
+    TRY_CAST(REPLACE(CAST("Avg Run Cadence" AS VARCHAR), ',', '.') AS INTEGER) AS avg_cadence_spm,
+    TRY_CAST(REPLACE(CAST("Aerobic TE" AS VARCHAR), ',', '.') AS DOUBLE) AS aerobic_te,
+    "Moving Time",
+    "Elapsed Time"
+FROM
+    data
+ORDER BY
+    "Date" DESC
+LIMIT 1;
+2026-09-04 23:40:07 [WARNING] SQL error (attempt 3/3): Binder Error: Referenced column "Aerobic TE" not found in FROM clause!
+Candidate bindings: "Moving Time", "Activity Type", "Avg HR"
+
+LINE 14:     TRY_CAST(REPLACE(CAST("Aerobic TE" AS VARCHAR), ',', '.') AS DOUBLE) AS aerobic_te...
+                                   ^
+SQL:
+SELECT
+    "Activity Type",
+    "Date",
+    "Title",
+    ROUND(TRY_CAST(REPLACE(CAST("Distance" AS VARCHAR), ',', '.') AS DOUBLE) / 1000, 2) AS distance_km,
+    "Time",
+    "Avg Pace" AS avg_pace,
+    TRY_CAST(REPLACE(CAST("Avg HR" AS VARCHAR), ',', '.') AS INTEGER) AS avg_hr_bpm,
+    TRY_CAST(REPLACE(CAST("Max HR" AS VARCHAR), ',', '.') AS INTEGER) AS max_hr_bpm,
+    TRY_CAST(REPLACE(CAST("Calories" AS VARCHAR), ',', '.') AS INTEGER) AS calories_kcal,
+    TRY_CAST(REPLACE(CAST("Total Ascent" AS VARCHAR), ',', '.') AS INTEGER) AS total_ascent_m,
+    TRY_CAST(REPLACE(CAST("Total Descent" AS VARCHAR), ',', '.') AS INTEGER) AS total_descent_m,
+    TRY_CAST(REPLACE(CAST("Avg Run Cadence" AS VARCHAR), ',', '.') AS INTEGER) AS avg_cadence_spm,
+    TRY_CAST(REPLACE(CAST("Aerobic TE" AS VARCHAR), ',', '.') AS DOUBLE) AS aerobic_te,
+    "Moving Time",
+    "Elapsed Time"
+FROM
+    data
+ORDER BY
+    "Date" DESC
+LIMIT 1;
+2026-09-04 23:40:07 [ERROR] SQL failed after 3 attempts: Binder Error: Referenced column "Aerobic TE" not found in FROM clause!
+Candidate bindings: "Moving Time", "Activity Type", "Avg HR"
+
+LINE 14:     TRY_CAST(REPLACE(CAST("Aerobic TE" AS VARCHAR), ',', '.') AS DOUBLE) AS aerobic_te...
+                                   ^
+Final SQL:
+SELECT
+    "Activity Type",
+    "Date",
+    "Title",
+    ROUND(TRY_CAST(REPLACE(CAST("Distance" AS VARCHAR), ',', '.') AS DOUBLE) / 1000, 2) AS distance_km,
+    "Time",
+    "Avg Pace" AS avg_pace,
+    TRY_CAST(REPLACE(CAST("Avg HR" AS VARCHAR), ',', '.') AS INTEGER) AS avg_hr_bpm,
+    TRY_CAST(REPLACE(CAST("Max HR" AS VARCHAR), ',', '.') AS INTEGER) AS max_hr_bpm,
+    TRY_CAST(REPLACE(CAST("Calories" AS VARCHAR), ',', '.') AS INTEGER) AS calories_kcal,
+    TRY_CAST(REPLACE(CAST("Total Ascent" AS VARCHAR), ',', '.') AS INTEGER) AS total_ascent_m,
+    TRY_CAST(REPLACE(CAST("Total Descent" AS VARCHAR), ',', '.') AS INTEGER) AS total_descent_m,
+    TRY_CAST(REPLACE(CAST("Avg Run Cadence" AS VARCHAR), ',', '.') AS INTEGER) AS avg_cadence_spm,
+    TRY_CAST(REPLACE(CAST("Aerobic TE" AS VARCHAR), ',', '.') AS DOUBLE) AS aerobic_te,
+    "Moving Time",
+    "Elapsed Time"
+FROM
+    data
+ORDER BY
+    "Date" DESC
+LIMIT 1;
+2026-09-04 23:44:31 [WARNING] SQL error (attempt 1/3): Binder Error: No function matches the given name and argument types 'replace(DOUBLE, STRING_LITERAL, STRING_LITERAL)'. You might need to add explicit type casts.
+	Candidate functions:
+	replace(VARCHAR, VARCHAR, VARCHAR) -> VARCHAR
+
+
+LINE 5:     TRY_CAST(REPLACE("Distance", ',', '.') AS DOUBLE) / 1000 AS distance_km...
+                     ^
+SQL:
+SELECT
+    "Activity Type",
+    "Date",
+    "Title",
+    TRY_CAST(REPLACE("Distance", ',', '.') AS DOUBLE) / 1000 AS distance_km,
+    "Time",
+    TRY_CAST(REPLACE("Avg HR", ',', '.') AS DOUBLE) AS avg_hr,
+    TRY_CAST(REPLACE("Max HR", ',', '.') AS DOUBLE) AS max_hr,
+    TRY_CAST(REPLACE("Total Ascent", ',', '.') AS DOUBLE) AS total_ascent_m,
+    TRY_CAST(REPLACE("Total Descent", ',', '.') AS DOUBLE) AS total_descent_m,
+    TRY_CAST(REPLACE("Avg Run Cadence", ',', '.') AS DOUBLE) AS avg_cadence,
+    TRY_CAST(REPLACE("Training Stress Score", ',', '.') AS DOUBLE) AS tss,
+    TRY_CAST(REPLACE("Body Battery Drain", ',', '.') AS DOUBLE) AS body_battery_drain,
+    "Moving Time",
+    "Elapsed Time",
+    activity_id
+FROM
+    data
+ORDER BY
+    "Date" DESC
+LIMIT 1
