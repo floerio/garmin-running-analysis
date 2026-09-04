@@ -54,6 +54,7 @@ ofl-running-analysis/
 │   ├── generate_sql.md       # SQL generation
 │   ├── fix_sql.md            # SQL fixing on error
 │   ├── generate_chart_code.md# Chart code generation
+│   ├── fix_chart_code.md     # **Chart code fixing on error**
 │   ├── formulate_answer.md   # Structured answer formulation
 │   ├── suggest_followups.md  # Follow-up question suggestions
 │   ├── chat_intent.md        # Chat mode: intent classification
@@ -103,7 +104,7 @@ User Question
   → format_result_for_prompt()     truncates to 200 rows for LLM injection
   → formulate_answer()             LLM writes structured answer (Facts/Summary/Analysis/Suggestions)
   → generate_chart_code()          LLM returns matplotlib code or None
-  → render_chart()                 exec() with df, plt, pd, np, FuncFormatter, safe_pace_to_seconds in scope
+  → render_chart_with_retries()   exec() with df, plt, pd, np, FuncFormatter, safe_pace_to_seconds in scope; **retries up to 3× with LLM fixing on error**
   → generate_followup_suggestions() LLM suggests 3 follow-up questions (shown as pills)
 ```
 
@@ -252,6 +253,8 @@ docker compose ps
 - **Parquet** — 3–10× faster queries than CSV, auto-regenerated when CSV is newer
 - **Schema passed to LLM** — column names, types, and 5 sample rows improve SQL generation; **automatically includes splits table**
 - **SQL retry loop** — LLM receives broken SQL + error and self-corrects, up to 3 attempts
+- **Chart retry loop** — Chart rendering failures are automatically fixed by LLM and retried, up to 3 attempts; uses `render_chart_with_retries()` and `fix_chart_code` prompt
+- **Collapsible schema** — Schema in sidebar displays data and splits tables in separate collapsible expanders
 - **Model selector** — fetches live from provider API, filters out non-chat models; visibility controlled by `MODEL_SELECTION_POSSIBLE` env flag
 - **Chat Mode** — `classify_intent()` routes each question; followup/general skip SQL entirely
 - **Follow-up suggestions** — `generate_followup_suggestions()` returns 3 AI-suggested questions as clickable pills after each data answer

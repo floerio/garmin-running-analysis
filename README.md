@@ -14,18 +14,27 @@ A personal AI-powered data assistant for Garmin running data. Ask questions in p
 - 📄 **PDF export** — download any answer (question + text + chart + SQL) as a PDF
 - 💡 **Follow-up suggestions** — AI-generated clickable question pills after each answer
 - 🔀 **Chat Mode** — intent classification routes follow-up questions without re-running SQL
+
 - 🔎 **SQL Browser** — write and run DuckDB SQL directly against your data
 - 📋 **Log Viewer** — view and filter the app log in-browser
 - 🔀 **Model selector** — switch between available LLMs at runtime (when enabled via flag)
 - ✏️ **Runtime-editable prompts** — edit all AI prompts via the Config page without code changes
 - 📚 **Business Glossary** — domain terms injected into prompts for better SQL generation
+
 - 📥 **Data upload** — upload Garmin CSV or ZIP files to merge new activities (duplicates skipped, European decimal support)
-- 🔄 **Garmin Connect sync** — automatically fetch and sync your latest activities from Garmin Connect with progress bars
+- 🔄 **Garmin Connect sync** — automatically fetch and sync your latest activities from Garmin Connect with text-only progress updates
 - 🔄 **Full data reload** — completely refresh your dataset from Garmin Connect with backup
 - 📤 **Data download** — download current dataset as CSV
+- 📁 **Data folder organization** — all data files stored in `data_files/` subfolder for cleaner structure
+- 📊 **Split data support** — full support for Garmin split/lap data with separate `splits.csv` and `splits.parquet` files
+- 📊 **SQL uses splits** — questions like "analyse my last run" now automatically use split data for detailed analysis
+- 🔎 **SQL Browser splits support** — can now query the splits table directly
+- 📊 **Collapsible schema** — view data and splits table schemas in separate collapsible sections with column counts
 - 🕓 **Conversation history** — multi-turn questions with full context
 - 📋 **Prompt history** — persisted across sessions, re-run with one click
 - 🔒 **Password gate** — optional login screen for public deployments
+- 🔄 **Chart retry mechanism** — chart rendering errors are automatically fixed and retried (3 attempts, like SQL)
+- 📈 **Clean progress display** — text-only status updates with X/Y format
 
 ---
 
@@ -38,7 +47,7 @@ A personal AI-powered data assistant for Garmin running data. Ask questions in p
 | LLM | OpenAI-compatible API (Mistral, Claude, GPT, …) |
 | Charts | matplotlib |
 | PDF export | ReportLab |
-| Data | Garmin Connect CSV export |
+| Data | Garmin Connect CSV export with split/lap data |
 
 ---
 

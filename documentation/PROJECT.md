@@ -343,6 +343,7 @@ All LLM prompts are externalized into Markdown files for runtime editing.
 | `generate_sql` | SQL query generation | `{question}`, `{schema}`, `{schema_description}`, `{sql_guidelines}`, `{business_glossary}`, `{history_section}` |
 | `fix_sql` | SQL error fixing | `{sql}`, `{error}`, `{schema}`, `{schema_description}`, `{sql_guidelines}` |
 | `generate_chart_code` | Chart code generation | `{question}`, `{result_str}`, `{schema_description}` |
+| `fix_chart_code` | Chart code fixing | `{code}`, `{error}` |
 | `formulate_answer` | Structured answer formulation | `{question}`, `{result_str}`, `{schema_description}`, `{business_glossary}`, `{history_section}` |
 | `suggest_followups` | Follow-up question suggestions | `{question}`, `{result_str}` |
 | `chat_intent` | Chat mode: classify question intent | `{question}`, `{last_question}`, `{last_result_preview}`, `{history_section}` |
@@ -373,6 +374,12 @@ All LLM prompts are externalized into Markdown files for runtime editing.
 | **`temperature=0` everywhere** | Fully deterministic output across all LLM calls |
 | **SQL retry loop (3 attempts)** | LLM receives broken SQL + error message and fixes it automatically |
 | **LLM result truncation** | `format_result_for_prompt()` caps results at 200 rows before injection; appended note prevents LLM from overstating completeness |
+| **Chart retry loop (3 attempts)** | Chart rendering failures are automatically fixed by LLM and retried, similar to SQL retry mechanism |
+| **Collapsible schema sections** | Schema in sidebar displays data and splits tables in separate collapsible expanders for cleaner UI |
+| **Text-only progress display** | Progress updates use clear X/Y format without progress bars, with phase separation and reset counters |
+| **Dynamic schema generation** | Schema is regenerated on each page load to ensure it always includes splits table when available |
+| **Data dictionary alignment** | Data dictionary and business glossary only reference columns that actually exist in the schema |
+| **Deprecation fixes** | Replaced deprecated `use_container_width` with `width='stretch'` throughout the codebase |
 | **Structured answer format** | `formulate_answer.md` instructs four sections (Facts / Summary / Analysis / Suggestions); renders natively as Markdown |
 | **Prompt placeholder reference table** | Config page shows per-prompt placeholder table; `PROMPT_META` in `prompt_manager.py` is the single source of truth |
 | **Chart via `exec()`** | LLM generates matplotlib code executed in-process with `df`, `plt`, `pd`, `np`, `FuncFormatter`, `safe_pace_to_seconds` in scope |
@@ -405,6 +412,13 @@ All LLM prompts are externalized into Markdown files for runtime editing.
 
 ## Recent Changes Summary
 
+### v1.3 - Chart Retry Mechanism & Collapsible Schema
+- **Chart Retry Mechanism**: Added automatic retry (3 attempts) for chart rendering with LLM-based code fixing, matching SQL retry behavior
+- **fix_chart_code Prompt**: New prompt for automatic chart code correction when rendering fails
+- **Collapsible Schema Sections**: Schema in sidebar now displays data and splits tables in separate collapsible expanders
+- **Schema Column Counts**: Each table expander shows the number of columns (e.g., "Data Table (22 columns)")
+- **Dynamic Schema Generation**: Schema regenerated on each page load to ensure splits table is always included when available
+
 ### v1.2 - Split Data Support & Clean Progress Display
 - **Split Data Integration**: Full support for Garmin split/lap data with separate `splits.csv` and `splits.parquet` files
 - **Automatic Split Fetching**: Sync operations now fetch and store detailed split data for each activity
@@ -415,6 +429,10 @@ All LLM prompts are externalized into Markdown files for runtime editing.
 - **Two Sync Options**: Simplified to "Sync New Activities" (incremental) and "Rebuild Database" (complete refresh)
 - **Fixed Garmin API Response Handling**: Correctly extracts splits from `lapDTOs` in Garmin Connect API response
 - **Enhanced Error Handling**: Better handling of missing or malformed split data
+- **SQL Browser Splits Support**: SQL Browser can now query the splits table directly
+- **Schema Includes Splits**: LLM automatically knows about splits table when generating SQL
+
+### v1.1 - Garmin Connect Integration & Formatting Improvements
 
 ### v1.1 - Garmin Connect Integration & Formatting Improvements
 - **Garmin Connect Sync**: Full integration with Garmin Connect API via `src/garmin_client.py`
