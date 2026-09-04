@@ -74,8 +74,8 @@ class GarminPythonClient:
             return False
     
     def get_activities(self, limit: int = 100) -> List[Dict[str, Any]]:
-        """Fetch recent activities from Garmin Connect."""
-        logger.info(f"Fetching {limit} activities from Garmin...")
+        """Fetch activities from Garmin Connect with pagination."""
+        logger.info(f"Fetching up to {limit} activities from Garmin...")
         
         # Authenticate if needed
         if not self._authenticate():
@@ -83,12 +83,27 @@ class GarminPythonClient:
             return []
         
         try:
-            # Get activities from Garmin
-            activities = self.garmin_client.get_activities(0, limit)
+            # Fetch activities with pagination
+            all_activities = []
+            batch_size = 100  # Garmin API seems to work best with 100
+            start = 0
+            
+            while start < limit:
+                batch = self.garmin_client.get_activities(start, batch_size)
+                if not batch or len(batch) == 0:
+                    break
+                all_activities.extend(batch)
+                start += batch_size
+                
+                # Stop if we got fewer activities than requested (end of results)
+                if len(batch) < batch_size:
+                    break
+            
+            logger.info(f"Fetched {len(all_activities)} activities from Garmin")
             
             # Convert to our expected format
             formatted_activities = []
-            for activity in activities:
+            for activity in all_activities:
                 formatted_activity = {
                     "activityId": activity.get('activityId', ''),
                     "activityName": activity.get('activityName', 'Unknown Activity'),
@@ -117,12 +132,100 @@ class GarminPythonClient:
                 }
                 formatted_activities.append(formatted_activity)
             
-            logger.info(f"✅ Fetched {len(formatted_activities)} activities from Garmin")
+            logger.info(f"✅ Formatted {len(formatted_activities)} activities")
             return formatted_activities
             
         except Exception as e:
             logger.error(f"Failed to fetch activities: {e}")
             return []
+    
+    def get_activity_counts_by_type(self, max_total: int = 5000) -> Dict[str, int]:
+        """Get count of activities grouped by type from Garmin Connect."""
+        logger.info(f"Fetching activity counts by type from Garmin...")
+        
+        # Authenticate if needed
+        if not self._authenticate():
+            logger.error("Failed to authenticate with Garmin")
+            return {}
+        
+        try:
+            # Get activities from Garmin with proper pagination
+            # The garminconnect library's get_activities has a default limit of 20
+            # and we need to paginate to get all activities
+            activities = []
+            batch_size = 100  # Use a reasonable batch size
+            start = 0
+            
+            while start < max_total:
+                batch = self.garmin_client.get_activities(start, batch_size)
+                if not batch or len(batch) == 0:
+                    break
+                activities.extend(batch)
+                start += batch_size
+                
+                # Stop if we got fewer activities than requested (end of results)
+                if len(batch) < batch_size:
+                    break
+            
+            logger.info(f"Fetched {len(activities)} total activities from Garmin")
+            
+            # Count activities by type
+            type_counts = {}
+            for activity in activities:
+                # Debug: log the structure of the first activity
+                if len(type_counts) == 0:
+                    logger.debug(f"First activity keys: {list(activity.keys())}")
+                    if 'activityType' in activity:
+                        logger.debug(f"First activityType: {activity['activityType']}")
+                
+                # Extract activity type - handle different possible structures
+                activity_type = self._extract_activity_type(activity)
+                type_counts[activity_type] = type_counts.get(activity_type, 0) + 1
+            
+            logger.info(f"✅ Activity counts by type: {type_counts}")
+            return type_counts
+            
+        except Exception as e:
+            logger.error(f"Failed to fetch activity counts: {e}")
+            import traceback
+            logger.error(traceback.format_exc())
+            return {}
+    
+    def _extract_activity_type(self, activity: Dict[str, Any]) -> str:
+        """Extract activity type from Garmin activity data."""
+        # Method 1: activityType as dict with 'type' key
+        if isinstance(activity.get('activityType'), dict):
+            activity_type = activity['activityType'].get('type')
+            if activity_type:
+                return activity_type
+            # Try typeKey as fallback
+            activity_type = activity['activityType'].get('typeKey')
+            if activity_type:
+                return activity_type
+        
+        # Method 2: activityType as string
+        if isinstance(activity.get('activityType'), str):
+            return activity['activityType']
+        
+        # Method 3: direct type field
+        if activity.get('type'):
+            return activity.get('type')
+        
+        # Method 4: Try to infer from activity name
+        activity_name = activity.get('activityName', '').lower()
+        if 'run' in activity_name:
+            return 'Running'
+        elif 'cycle' in activity_name or 'bike' in activity_name:
+            return 'Cycling'
+        elif 'walk' in activity_name:
+            return 'Walking'
+        elif 'swim' in activity_name:
+            return 'Swimming'
+        elif 'hike' in activity_name:
+            return 'Hiking'
+        
+        # Default fallback
+        return 'Unknown'
 
 
 class ActivitySync:
@@ -239,8 +342,8 @@ class ActivitySync:
             existing_df = self._load_existing_activities()
             logger.info(f"Loaded {len(existing_df)} existing activities")
             
-            # Fetch from Garmin
-            garmin_activities = self.client.get_activities()
+            # Fetch ALL activities from Garmin (not just the default 20)
+            garmin_activities = self.client.get_activities(limit=5000)
             if not garmin_activities:
                 logger.warning("No activities fetched from Garmin")
                 return False

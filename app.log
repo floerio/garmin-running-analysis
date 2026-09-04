@@ -614,3 +614,10 @@ SELECT
     ) AS time_pace_corr
 FROM data
 WHERE "Activity Type" IN ('Running', 'Trail Running', 'Indoor Running');
+2026-09-04 13:30:24 [WARNING] mobile+cffi returned 429: GarminConnectTooManyRequestsError: Mobile login returned 429 — IP rate limited by Garmin
+2026-09-04 13:30:24 [WARNING] mobile+requests returned 429: GarminConnectTooManyRequestsError: Mobile login returned 429 — IP rate limited by Garmin
+2026-09-04 13:33:30 [WARNING] mobile+cffi returned 429: GarminConnectTooManyRequestsError: Mobile login returned 429 — IP rate limited by Garmin
+2026-09-04 13:33:30 [WARNING] mobile+requests returned 429: GarminConnectTooManyRequestsError: Mobile login returned 429 — IP rate limited by Garmin
+2026-09-04 13:34:16 [WARNING] mobile+cffi returned 429: GarminConnectTooManyRequestsError: Mobile login returned 429 — IP rate limited by Garmin
+2026-09-04 13:34:16 [WARNING] mobile+requests returned 429: GarminConnectTooManyRequestsError: Mobile login returned 429 — IP rate limited by Garmin
+2026-09-04 13:37:26 [ERROR] Garmin sync check error: 'NoneType' object has no attribute 'get_activities'

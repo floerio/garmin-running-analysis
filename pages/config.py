@@ -114,6 +114,56 @@ Automatically sync your latest activities from Garmin Connect.
 This eliminates the need for manual CSV exports from the Garmin website.
 """)
 
+# Show current activity counts by type
+if st.button(":material/analytics: Show current Garmin activities", width="stretch"):
+    with st.spinner("Fetching activity counts from Garmin Connect..."):
+        try:
+            garmin_client = GarminPythonClient()
+            activity_counts = garmin_client.get_activity_counts_by_type(5000)  # Increased limit
+            
+            if activity_counts:
+                total_activities = sum(activity_counts.values())
+                st.success(f"📊 **Total activities on Garmin: {total_activities}**")
+                
+                # Display counts by type in a nice format
+                if activity_counts:
+                    st.markdown("**Activities by type:**")
+                    
+                    # Create a dataframe for display
+                    import pandas as pd
+                    df_counts = pd.DataFrame(
+                        list(activity_counts.items()), 
+                        columns=["Activity Type", "Count"]
+                    )
+                    df_counts = df_counts.sort_values("Count", ascending=False)
+                    
+                    # Display as a table
+                    st.dataframe(df_counts, hide_index=True, use_container_width=True)
+                    
+                    # Also show as badges
+                    st.markdown("**Quick overview:**")
+                    cols = st.columns(3)
+                    for i, (activity_type, count) in enumerate(activity_counts.items()):
+                        with cols[i % 3]:
+                            st.metric(activity_type, count)
+            else:
+                st.warning("Could not fetch activity counts from Garmin Connect")
+                
+        except Exception as e:
+            st.error(f"❌ Error fetching activity counts: {e}")
+            logger.error(f"Garmin activity counts error: {e}")
+            
+            # Show debugging info
+            with st.expander("Debugging Information"):
+                st.text(f"Error details: {str(e)}")
+                st.text("This might be due to:")
+                st.text("- Missing GARMIN_EMAIL or GARMIN_PASSWORD in .env")
+                st.text("- Authentication issues with Garmin Connect")
+                st.text("- API rate limiting")
+                st.text("Check the logs for more details")
+
+st.markdown("---")
+
 # Check for missing activities
 if st.button(":material/search: Check for new activities", width="stretch"):
     with st.spinner("Checking Garmin Connect for new activities..."):
@@ -125,8 +175,8 @@ if st.button(":material/search: Check for new activities", width="stretch"):
             # Load existing activities
             existing_df = activity_sync._load_existing_activities()
             
-            # Fetch activities from Garmin
-            garmin_activities = garmin_client.get_activities(100)
+            # Fetch ALL activities from Garmin (not just 100)
+            garmin_activities = garmin_client.get_activities(limit=5000)
             
             if garmin_activities:
                 # Find new activities
