@@ -85,6 +85,21 @@ def ensure_parquet(csv_file: str = CSV_FILE, parquet_file: str = PARQUET_FILE) -
             f"COPY (SELECT * FROM read_csv_auto('{csv_file}', sample_size=-1, ignore_errors=true)) "
             f"TO '{parquet_file}' (FORMAT PARQUET)"
         )
+        
+        # Also convert splits.csv if it exists
+        if os.path.exists("splits.csv"):
+            splits_parquet_file = "splits.parquet"
+            splits_csv_mtime = os.path.getmtime("splits.csv")
+            splits_parquet_exists = os.path.exists(splits_parquet_file)
+            splits_parquet_mtime = os.path.getmtime(splits_parquet_file) if splits_parquet_exists else 0
+            
+            if not splits_parquet_exists or splits_csv_mtime > splits_parquet_mtime:
+                con.execute(
+                    f"COPY (SELECT * FROM read_csv_auto('splits.csv', sample_size=-1, ignore_errors=true)) "
+                    f"TO '{splits_parquet_file}' (FORMAT PARQUET)"
+                )
+                return f"Converted {csv_file} → {parquet_file} and splits.csv → {splits_parquet_file}"
+        
         return f"Converted {csv_file} → {parquet_file}"
     return f"Using existing {parquet_file}"
 
@@ -288,7 +303,20 @@ def get_schema(parquet_file: str = PARQUET_FILE) -> str:
     col_info_df = con.execute("DESCRIBE data").df()
     col_info = ", ".join(f"{row['column_name']} ({row['column_type']})" for _, row in col_info_df.iterrows())
     sample = con.execute("SELECT * FROM data LIMIT 5").df().to_string(index=False)
-    return f"Columns: {col_info}\n\nSample rows:\n{sample}"
+    
+    # Check if splits table exists and add it to the schema
+    splits_schema = ""
+    if os.path.exists("splits.parquet"):
+        try:
+            con.execute(f"CREATE VIEW splits AS SELECT * FROM read_parquet('splits.parquet')")
+            splits_col_info_df = con.execute("DESCRIBE splits").df()
+            splits_col_info = ", ".join(f"{row['column_name']} ({row['column_type']})" for _, row in splits_col_info_df.iterrows())
+            splits_sample = con.execute("SELECT * FROM splits LIMIT 5").df().to_string(index=False)
+            splits_schema = f"\n\nSplits table: {splits_col_info}\n\nSplits sample rows:\n{splits_sample}"
+        except Exception as e:
+            logger.debug(f"Could not load splits schema: {e}")
+    
+    return f"Columns: {col_info}\n\nSample rows:\n{sample}{splits_schema}"
 
 
 def get_schema_df(parquet_file: str = PARQUET_FILE) -> pd.DataFrame:

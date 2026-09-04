@@ -335,6 +335,67 @@ class GarminPythonClient:
         
         # Default fallback
         return 'Unknown'
+    
+    def get_splits_for_activity(self, activity_id: str) -> List[Dict[str, Any]]:
+        """Fetch split data for a specific activity from Garmin Connect.
+        
+        Returns a list of split dictionaries with detailed information.
+        """
+        if not self._authenticate():
+            logger.error("Failed to authenticate with Garmin")
+            return []
+        
+        try:
+            # Get splits from Garmin
+            splits_data = self.garmin_client.get_activity_splits(activity_id)
+            
+            if not splits_data:
+                logger.debug(f"No splits found for activity {activity_id}")
+                return []
+            
+            # Format splits into our expected structure
+            formatted_splits = []
+            for i, split in enumerate(splits_data):
+                formatted_split = {
+                    "split_number": i + 1,
+                    "split_distance_m": split.get('distance', 0.0),  # In meters
+                    "split_time_s": split.get('duration', 0.0),     # In seconds
+                    "avg_hr": split.get('averageHR', 0),
+                    "max_hr": split.get('maxHR', 0),
+                    "start_time": split.get('startTimeLocal', ''),
+                    "end_time": split.get('endTimeLocal', ''),
+                    # Additional split-level metrics if available
+                    "avg_pace": split.get('averageSpeed', 0.0),   # Speed in m/s, can convert to pace
+                    "avg_cadence": split.get('avgRunCadence', 0),
+                    "max_cadence": split.get('maxRunCadence', 0),
+                    "avg_stride_length": split.get('avgStrideLength', 0.0),
+                    "elevation_gain_m": split.get('elevationGain', 0.0),
+                    "elevation_loss_m": split.get('elevationLoss', 0.0),
+                    "calories": split.get('calories', 0),
+                    "steps": split.get('steps', 0)
+                }
+                formatted_splits.append(formatted_split)
+            
+            logger.debug(f"Formatted {len(formatted_splits)} splits for activity {activity_id}")
+            return formatted_splits
+            
+        except Exception as e:
+            logger.error(f"Failed to fetch splits for activity {activity_id}: {e}")
+            return []
+    
+    def get_activity_details(self, activity_id: str) -> Dict[str, Any]:
+        """Fetch detailed activity information including splits and other metrics."""
+        if not self._authenticate():
+            logger.error("Failed to authenticate with Garmin")
+            return {}
+        
+        try:
+            # Get detailed activity data
+            details = self.garmin_client.get_activity_details(activity_id)
+            return details if details else {}
+        except Exception as e:
+            logger.error(f"Failed to fetch details for activity {activity_id}: {e}")
+            return {}
 
 
 class ActivitySync:
@@ -575,6 +636,109 @@ class ActivitySync:
         except Exception as e:
             logger.error(f"Sync failed: {e}")
             return False
+    
+    def sync_activities_with_splits(self, progress_callback=None) -> bool:
+        """Sync activities from Garmin to local CSV including split data.
+        
+        This method creates two files:
+        - activities.csv: Main activity data with activity_id column
+        - splits.csv: Split data for each activity
+        """
+        try:
+            logger.info("Starting activity sync with splits...")
+            
+            # Backup existing files
+            backup_suffix = datetime.now().strftime('%Y%m%d_%H%M%S')
+            
+            for file_path in [self.csv_file, "splits.csv"]:
+                if os.path.exists(file_path):
+                    backup_path = f"backups/{os.path.basename(file_path)}_backup_{backup_suffix}"
+                    os.makedirs(os.path.dirname(backup_path), exist_ok=True)
+                    shutil.copy2(file_path, backup_path)
+                    logger.info(f"Created backup: {backup_path}")
+            
+            # Load existing activities
+            existing_df = self._load_existing_activities()
+            logger.info(f"Loaded {len(existing_df)} existing activities")
+            
+            # Fetch ALL activities from Garmin with splits
+            if progress_callback:
+                progress_callback(20, 100, "Fetching activities from Garmin...")
+            garmin_activities = self.client.get_activities(limit=10000)
+            
+            if not garmin_activities:
+                logger.warning("No activities fetched from Garmin")
+                if progress_callback:
+                    progress_callback(0, 100, "No activities fetched from Garmin")
+                return False
+            
+            if progress_callback:
+                progress_callback(40, 100, f"Fetched {len(garmin_activities)} activities from Garmin")
+            
+            # Fetch splits for each activity
+            if progress_callback:
+                progress_callback(50, 100, "Fetching split data...")
+            
+            all_splits = []
+            for i, activity in enumerate(garmin_activities):
+                activity_id = activity.get('activityId')
+                if activity_id:
+                    try:
+                        splits = self.client.get_splits_for_activity(activity_id)
+                        all_splits.extend(splits)
+                        if progress_callback and (i + 1) % 10 == 0:
+                            progress_callback(50 + int((i + 1) / len(garmin_activities) * 30), 
+                                           100, f"Fetched splits for {i + 1}/{len(garmin_activities)} activities")
+                    except Exception as e:
+                        logger.warning(f"Failed to fetch splits for activity {activity_id}: {e}")
+            
+            if progress_callback:
+                progress_callback(80, 100, f"Fetched {len(all_splits)} total splits")
+            
+            # Convert activities to CSV format
+            if progress_callback:
+                progress_callback(85, 100, "Converting activities...")
+            
+            activity_rows = []
+            for activity in garmin_activities:
+                csv_row = self._convert_activity_to_csv_row(activity)
+                # Add activity_id to the row
+                csv_row['activity_id'] = activity.get('activityId', '')
+                activity_rows.append(csv_row)
+            
+            # Create activities dataframe
+            activities_df = pd.DataFrame(activity_rows)
+            
+            # Save activities to CSV
+            activities_df.to_csv(self.csv_file, index=False)
+            logger.info(f"Saved {len(activities_df)} activities to {self.csv_file}")
+            
+            # Save splits to CSV if we have any
+            if all_splits:
+                if progress_callback:
+                    progress_callback(90, 100, "Saving splits...")
+                
+                splits_df = pd.DataFrame(all_splits)
+                splits_df.to_csv("splits.csv", index=False)
+                logger.info(f"Saved {len(splits_df)} splits to splits.csv")
+            
+            # Regenerate parquet files
+            if progress_callback:
+                progress_callback(95, 100, "Regenerating parquet files...")
+            
+            # Convert to parquet
+            activities_df.to_parquet("data.parquet")
+            if all_splits:
+                splits_df.to_parquet("splits.parquet")
+            
+            if progress_callback:
+                progress_callback(100, 100, f"Successfully synced {len(activities_df)} activities and {len(all_splits)} splits")
+            
+            return True
+            
+        except Exception as e:
+            logger.error(f"Sync with splits failed: {e}")
+            return False
 
 
 def sync_garmin_activities(progress_callback=None):
@@ -590,6 +754,25 @@ def sync_garmin_activities(progress_callback=None):
         return sync.sync_activities(progress_callback=progress_callback)
     except Exception as e:
         logger.error(f"Garmin sync error: {e}")
+        return False
+
+
+def sync_garmin_activities_with_splits(progress_callback=None):
+    """Sync activities from Garmin including split data.
+    
+    This function fetches all activities and their associated splits,
+    then saves them to separate CSV files: activities.csv and splits.csv.
+    
+    Args:
+        progress_callback: Optional function to call with progress updates.
+                          Function should accept (current, total, message) parameters.
+    """
+    try:
+        client = GarminPythonClient()
+        sync = ActivitySync(client)
+        return sync.sync_activities_with_splits(progress_callback=progress_callback)
+    except Exception as e:
+        logger.error(f"Garmin sync with splits error: {e}")
         return False
 
 

@@ -245,6 +245,63 @@ if st.button(":material/cloud_download: Import new activities", width="stretch")
 
 st.markdown("---")
 
+# Sync activities WITH splits (detailed data)
+st.subheader(":material/analytics: Sync Activities with Splits")
+st.markdown("""
+Fetch all activities from Garmin Connect including detailed split data (1km intervals).
+This provides more granular analysis capabilities but creates a separate splits table.
+""")
+
+if st.button(":material/track_changes: Sync activities WITH splits", width="stretch"):
+    # Create a progress bar for split sync
+    progress_bar = st.progress(0)
+    status_text = st.empty()
+    
+    def update_progress(current, total, message):
+        """Update progress bar and status text."""
+        progress_percent = int((current / total) * 100)
+        progress_bar.progress(progress_percent / 100)
+        status_text.text(f"{message} ({current}/{total})")
+    
+    try:
+        with st.spinner("Syncing activities with splits from Garmin Connect..."):
+            # Import the split sync function
+            from src.garmin_client import sync_garmin_activities_with_splits
+            
+            # Perform the sync with splits
+            success = sync_garmin_activities_with_splits(progress_callback=update_progress)
+            
+            if success:
+                progress_bar.progress(100)
+                status_text.text("✅ Split sync completed!")
+                st.success("🎉 Activities and splits synced successfully!")
+                st.markdown("Your data now includes detailed split information for each activity")
+                
+                # Show split info
+                if os.path.exists("splits.csv"):
+                    splits_df = pd.read_csv("splits.csv")
+                    st.info(f"📊 Synced {len(splits_df)} total splits across all activities")
+                
+                # Rerun to refresh the page with new data
+                st.rerun()
+            else:
+                st.error("❌ Failed to sync activities with splits. Check logs for details.")
+                
+    except Exception as e:
+        st.error(f"❌ Error syncing activities with splits: {e}")
+        logger.error(f"Garmin split sync error: {e}")
+        
+        # Show debugging info
+        with st.expander("Debugging Information"):
+            st.text(f"Error details: {str(e)}")
+            st.text("Check the logs for more details")
+    finally:
+        # Clean up progress bar
+        progress_bar.empty()
+        status_text.empty()
+
+st.markdown("---")
+
 # Reload ALL data from Garmin (complete refresh)
 st.subheader(":material/refresh: Reload All Data from Garmin")
 st.markdown("""
