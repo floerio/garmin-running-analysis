@@ -1,5 +1,21 @@
 # Data Dictionary
 
+## Formatting Guidelines for LLM Answers
+
+**Distance Values:** Always present running/cycling distances in kilometres with 1-2 decimal places (e.g., "14.2 km", "8.76 km"). Never use meters for running distances unless explicitly requested. If source data contains meters, convert to kilometres by dividing by 1000.
+
+**Pace Values:** Present in MM:SS per km format (e.g., "5:30/km", "4:45/km").
+
+**Heart Rate:** Present as whole numbers with "bpm" suffix (e.g., "145 bpm").
+
+**Elevation:** Present in meters with whole numbers (e.g., "50 m ascent", "100 m descent").
+
+**Duration:** Present in HH:MM:SS format for long durations, or MM:SS for shorter ones.
+
+**Decimal Formatting:** Use dot (.) as decimal separator in all numeric presentations (e.g., "14.2 km" not "14,2 km").
+
+---
+
 ## Activity Type
 **Label:** Activity Type
 **Description:** The type of physical activity (e.g. Running, Trail Running, Indoor Running, Cycling, Walking). Use exact values in WHERE clauses — they are case-sensitive.
@@ -18,7 +34,7 @@
 
 ## Distance
 **Label:** Distance (km)
-**Description:** Total distance covered in kilometres. Stored with a comma decimal separator in the source CSV (e.g. "8,76") — always use REPLACE("Distance", ',', '.') before casting to DOUBLE.
+**Description:** Total distance covered in kilometres. Stored with a comma decimal separator in the source CSV (e.g. "8,76") — always use REPLACE("Distance", ',', '.') before casting to DOUBLE. When presenting distances in answers, format as "X.XX km" (e.g., "14.2 km", "8.76 km") with 1-2 decimal places. Never present running distances in meters — always use kilometres.
 
 ## Calories
 **Label:** Calories (kcal)

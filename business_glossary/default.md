@@ -6,6 +6,26 @@ ambiguous questions and map them to the right columns in the data.
 
 ---
 
+## Formatting Conventions for Answers
+
+**Distance Units:** Always present running distances in **kilometres (km)**. Never use meters for running activities unless the user explicitly asks for meters. Convert any meter values to kilometres (divide by 1000). Format with 1-2 decimal places (e.g., "14.2 km", "8.76 km").
+
+**Pace Format:** Present pace as **MM:SS per km** (e.g., "5:30/km", "4:45/km"). This is the standard format runners understand.
+
+**Heart Rate Format:** Present as whole numbers with "bpm" suffix (e.g., "145 bpm", "172 bpm").
+
+**Elevation Format:** Present in **meters (m)** as whole numbers (e.g., "50 m ascent", "100 m descent").
+
+**Duration Format:** Use **HH:MM:SS** for long activities (e.g., "1:38:25") or **MM:SS** for shorter ones (e.g., "45:30").
+
+**Decimal Separator:** Always use **dot (.)** as decimal separator in numeric presentations (e.g., "14.2 km" not "14,2 km").
+
+**Unit Clarity:** Always include units in answers (km, bpm, m, etc.) to avoid ambiguity.
+
+---
+
+## Activity Types and Locations
+
 ## Easy Run / Recovery Run / Zone 2
 **Refers to:** A low-intensity aerobic run.
 **Maps to:** Activities where `Avg HR` is below approximately 145 bpm, or pace is slower than 6:00 min/km.
@@ -18,8 +38,8 @@ ambiguous questions and map them to the right columns in the data.
 
 ## Long Run
 **Refers to:** A run with distance above approximately 15 km.
-**Maps to:** Activities where `Distance` > 15 (after converting comma decimal separator).
-**Notes:** Users may say "long runs" or "LR".
+**Maps to:** Activities where `Distance` > 15.0 (after converting comma decimal separator with REPLACE("Distance", ',', '.')).
+**Notes:** Users may say "long runs" or "LR". Present distances in answers as "X.XX km" format.
 
 ## Race / Competition
 **Refers to:** A race or competitive event.

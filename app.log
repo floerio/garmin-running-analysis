@@ -628,3 +628,12 @@ WHERE "Activity Type" IN ('Running', 'Trail Running', 'Indoor Running');
 2026-09-04 13:51:26 [WARNING] mobile+cffi returned 429: GarminConnectTooManyRequestsError: Mobile login returned 429 — IP rate limited by Garmin
 2026-09-04 13:51:26 [WARNING] mobile+requests returned 429: GarminConnectTooManyRequestsError: Mobile login returned 429 — IP rate limited by Garmin
 2026-09-04 13:51:41 [WARNING] ⚠️ Skipped 2 September 2026 activities as duplicates
+2026-09-04 14:07:09 [WARNING] mobile+cffi returned 429: GarminConnectTooManyRequestsError: Mobile login returned 429 — IP rate limited by Garmin
+2026-09-04 14:07:10 [WARNING] mobile+requests returned 429: GarminConnectTooManyRequestsError: Mobile login returned 429 — IP rate limited by Garmin
+2026-09-04 14:08:05 [WARNING] SQL error (attempt 1/3): Catalog Error: Scalar Function with name datetime does not exist!
+Did you mean "datediff"?
+
+LINE 1: ... IN ('Running', 'Trail Running', 'Indoor Running') AND Date >= datetime('now', '-8 weeks') ORDER BY Date DESC
+                                                                          ^
+SQL:
+SELECT * FROM data WHERE "Activity Type" IN ('Running', 'Trail Running', 'Indoor Running') AND Date >= datetime('now', '-8 weeks') ORDER BY Date DESC
