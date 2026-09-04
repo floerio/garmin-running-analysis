@@ -130,7 +130,8 @@ User Question
 7. generate_chart_code()       LLM decides if a chart is useful, returns matplotlib code
      │
      ▼
-   render_chart()              Code patched + executed, Figure returned
+   render_chart_with_retries() Code patched + executed, Figure returned
+     │  on error               fix_chart_code() → LLM self-corrects, retries up to 3×
      │
      ▼
 8. generate_followup_suggestions()  3 AI-suggested follow-up questions rendered as pills
