@@ -1,13 +1,14 @@
 """SQL Browser page for Garmin Running Analysis.
 
-Run SQL directly against data.parquet. The table is registered as `data`.
+Run SQL directly against data.parquet and splits.parquet. Tables are registered as `data` and `splits`.
 """
 import streamlit as st
+import os
 
 from src import core
 
 st.title(":material/manage_search: SQL Browser")
-st.caption("Run SQL directly against `data.parquet`. The table is registered as `data`.")
+st.caption("Run SQL directly against `data.parquet` and `splits.parquet`. Tables are registered as `data` and `splits`.")
 
 # ── Sidebar: schema + sample queries ─────────────────────────────────────────
 with st.sidebar:
@@ -32,10 +33,13 @@ with st.sidebar:
     SAMPLES = [
         "SELECT * FROM data LIMIT 100",
         "DESCRIBE data",
+        "DESCRIBE splits",
         "SELECT COUNT(*) AS total_rows FROM data",
+        "SELECT COUNT(*) AS total_splits FROM splits",
         "SELECT \"Activity Type\", COUNT(*) AS cnt FROM data GROUP BY 1 ORDER BY cnt DESC",
         "SELECT strftime(Date, '%Y-%m') AS month, COUNT(*) AS runs FROM data GROUP BY 1 ORDER BY 1",
         "SELECT Title, Date, Distance, \"Avg HR\", \"Avg Pace\" FROM data ORDER BY Date DESC LIMIT 20",
+        "SELECT d.Title, s.split_number, s.split_distance_m/1000 AS km, s.split_time_s FROM data d JOIN splits s ON d.activity_id = s.activity_id LIMIT 100",
     ]
 
     for sample in SAMPLES:

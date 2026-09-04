@@ -71,9 +71,7 @@ ambiguous questions and map them to the right columns in the data.
 **Maps to:** `Training Stress Score®`
 **Notes:** Higher values mean more physiological stress. A hard marathon effort might score 250+; an easy hour around 50.
 
-## NP / Normalized Power
-**Refers to:** The effort-adjusted power output.
-**Maps to:** `Normalized Power® (NP®)`
+
 
 ## HR / Heart Rate
 **Refers to:** Heart rate during a run.
@@ -85,24 +83,14 @@ ambiguous questions and map them to the right columns in the data.
 
 ## Pace
 **Refers to:** Speed expressed as time per kilometre (MM:SS format).
-**Maps to:** `Avg Pace` (average), `Best Pace` (fastest). Users may say "how fast", "what pace", "speed".
-**Notes:** Pace values use a comma decimal separator in the raw CSV and are stored as strings in MM:SS format. Use safe_pace_to_seconds() for numeric comparisons.
+**Maps to:** `Avg Pace` (average). Users may say "how fast", "what pace", "speed".
+**Notes:** Pace values use a comma decimal separator in the raw CSV and are stored as strings in MM:SS format. Use safe_pace_to_seconds() for numeric comparisons. For split-level pace analysis, use `avg_pace` from the splits table (in m/s, convert to MM:SS/km).
 
-## Vertical Oscillation / Bounce
-**Refers to:** The vertical movement of the runner's torso per step.
-**Maps to:** `Avg Vertical Oscillation` (in centimetres).
 
-## Ground Contact Time / GCT
-**Refers to:** Time the foot spends on the ground per step.
-**Maps to:** `Avg Ground Contact Time` (in milliseconds).
 
-## GAP / Grade-Adjusted Pace
-**Refers to:** Pace adjusted for elevation gradient.
-**Maps to:** `Avg GAP`
-
-## Aerobic TE / Training Effect
+## Training Stress Score
 **Refers to:** Garmin's measure of the cardiovascular benefit of a session.
-**Maps to:** `Aerobic TE` (scale 0–5).
+**Maps to:** `Training Stress Score` (TSS, scale 0–5). Higher values mean more physiological stress. A hard marathon effort might score 250+; an easy hour around 50.
 
 ## Body Battery
 **Refers to:** Garmin's energy reserve metric.

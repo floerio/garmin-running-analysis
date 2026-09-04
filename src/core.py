@@ -403,6 +403,9 @@ Use the context above to resolve what "that" or "this" refers to.
 def run_query(sql: str, parquet_file: str = PARQUET_FILE) -> pd.DataFrame:
     con = duckdb.connect()
     con.execute(f"CREATE VIEW data AS SELECT * FROM read_parquet('{parquet_file}')")
+    # Also register splits table if it exists
+    if os.path.exists(SPLITS_PARQUET_FILE):
+        con.execute(f"CREATE VIEW splits AS SELECT * FROM read_parquet('{SPLITS_PARQUET_FILE}')")
     return con.execute(sql).df()
 
 

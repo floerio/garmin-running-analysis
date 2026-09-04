@@ -4852,3 +4852,67 @@ FROM
 ORDER BY
     "Date" DESC
 LIMIT 1
+2026-09-04 23:52:05 [WARNING] SQL error (attempt 1/3): Binder Error: No function matches the given name and argument types 'replace(DOUBLE, STRING_LITERAL, STRING_LITERAL)'. You might need to add explicit type casts.
+	Candidate functions:
+	replace(VARCHAR, VARCHAR, VARCHAR) -> VARCHAR
+
+
+LINE 5:     TRY_CAST(REPLACE("Distance", ',', '.') AS DOUBLE)/1000 AS distance_km...
+                     ^
+SQL:
+SELECT
+    "Activity Type",
+    "Date",
+    "Title",
+    TRY_CAST(REPLACE("Distance", ',', '.') AS DOUBLE)/1000 AS distance_km,
+    "Time",
+    TRY_CAST(REPLACE("Avg HR", ',', '.') AS DOUBLE) AS avg_hr,
+    TRY_CAST(REPLACE("Max HR", ',', '.') AS DOUBLE) AS max_hr,
+    TRY_CAST(REPLACE("Avg Run Cadence", ',', '.') AS DOUBLE) AS avg_cadence,
+    TRY_CAST(REPLACE("Total Ascent", ',', '.') AS DOUBLE) AS total_ascent_m,
+    TRY_CAST(REPLACE("Total Descent", ',', '.') AS DOUBLE) AS total_descent_m,
+    "Training Stress Score",
+    "Body Battery Drain",
+    "Moving Time",
+    "Elapsed Time",
+    activity_id
+FROM data
+WHERE "Activity Type" = 'Running'
+ORDER BY "Date" DESC
+LIMIT 1
+2026-09-04 23:55:24 [WARNING] SQL error (attempt 1/3): Binder Error: No function matches the given name and argument types 'replace(DOUBLE, STRING_LITERAL, STRING_LITERAL)'. You might need to add explicit type casts.
+	Candidate functions:
+	replace(VARCHAR, VARCHAR, VARCHAR) -> VARCHAR
+
+
+LINE 5:     TRY_CAST(REPLACE("Distance", ',', '.') AS DOUBLE)/1000 AS distance_km...
+                     ^
+SQL:
+SELECT
+    "Activity Type",
+    "Date",
+    "Title",
+    TRY_CAST(REPLACE("Distance", ',', '.') AS DOUBLE)/1000 AS distance_km,
+    "Time",
+    TRY_CAST(REPLACE("Avg HR", ',', '.') AS DOUBLE) AS avg_hr,
+    TRY_CAST(REPLACE("Max HR", ',', '.') AS DOUBLE) AS max_hr,
+    TRY_CAST(REPLACE("Calories", ',', '.') AS DOUBLE) AS calories,
+    TRY_CAST(REPLACE("Total Ascent", ',', '.') AS DOUBLE) AS total_ascent_m,
+    TRY_CAST(REPLACE("Total Descent", ',', '.') AS DOUBLE) AS total_descent_m,
+    TRY_CAST(REPLACE("Avg Run Cadence", ',', '.') AS DOUBLE) AS avg_cadence,
+    TRY_CAST(REPLACE("Max Run Cadence", ',', '.') AS DOUBLE) AS max_cadence,
+    TRY_CAST(REPLACE("Avg Stride Length", ',', '.') AS DOUBLE) AS avg_stride_length,
+    TRY_CAST(REPLACE("Training Stress Score", ',', '.') AS DOUBLE) AS tss,
+    TRY_CAST(REPLACE("Body Battery Drain", ',', '.') AS DOUBLE) AS body_battery_drain,
+    "Moving Time",
+    "Elapsed Time",
+    TRY_CAST(REPLACE("Min Elevation", ',', '.') AS DOUBLE) AS min_elevation,
+    TRY_CAST(REPLACE("Max Elevation", ',', '.') AS DOUBLE) AS max_elevation,
+    activity_id
+FROM
+    data
+WHERE
+    "Activity Type" = 'Running'
+ORDER BY
+    "Date" DESC
+LIMIT 1

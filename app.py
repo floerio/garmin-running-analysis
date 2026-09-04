@@ -31,18 +31,12 @@ authenticated = not app_password or st.session_state.get("authenticated", False)
 
 if authenticated:
     # ── One-time startup: data + schema ──────────────────────────────────────
-    @st.cache_resource(show_spinner="Preparing data...")
-    def setup(splits_mtime: float):
+    # Note: Not cached to ensure schema is always up-to-date with splits table
+    def setup():
         core.ensure_parquet()
         return core.get_schema(), core.get_schema_df()
     
-    # Get splits file modification time to include in cache key
-    # This ensures schema is regenerated when splits.parquet is created/modified
-    splits_mtime = 0
-    if os.path.exists(core.SPLITS_PARQUET_FILE):
-        splits_mtime = os.path.getmtime(core.SPLITS_PARQUET_FILE)
-    
-    schema, schema_df = setup(splits_mtime)
+    schema, schema_df = setup()
 
     st.session_state["schema"] = schema
     st.session_state["schema_df"] = schema_df
