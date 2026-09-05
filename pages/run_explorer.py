@@ -169,7 +169,7 @@ def main():
     # Display table with horizontal scrolling and row selection
     selected_rows = st.dataframe(
         page_activities,
-        use_container_width=True,
+        width="stretch",
         height=400,
         hide_index=True,  # Hide row numbers
         selection_mode=["single-row"],
@@ -238,7 +238,7 @@ def main():
                     # Display splits table
                     st.dataframe(
                         activity_splits,
-                        use_container_width=True,
+                        width="stretch",
                         height=300,
                         hide_index=True,
                         key="splits_table"
