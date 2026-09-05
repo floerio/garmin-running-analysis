@@ -505,6 +505,8 @@ class ActivitySync:
         self.csv_file = f"{self.data_dir}/data.csv"
         self.splits_file = f"{self.data_dir}/splits.csv"
         self.backup_file = f"backups/data_backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+        self.gpx_dir = "gpx_files"
+        self.gpx_metadata_file = f"{self.data_dir}/gpx_metadata.parquet"
     
     def _create_activity_hash(self, activity: Dict[str, Any]) -> str:
         """Create a unique hash for an activity to detect duplicates."""
@@ -738,17 +740,20 @@ class ActivitySync:
             logger.error(f"Sync failed: {e}")
             return False
     
-    def sync_activities_with_splits(self, progress_callback=None, rebuild: bool = False) -> bool:
+    def sync_activities_with_splits(self, progress_callback=None, rebuild: bool = False, sync_gpx: bool = False, gpx_delay: float = 1.0) -> bool:
         """Sync activities from Garmin to local CSV including split data.
         
         This method creates two files:
         - activities.csv: Main activity data with activity_id column
         - splits.csv: Split data for each activity
+        Optionally downloads GPX files for all activities.
         
         Args:
             progress_callback: Optional function to call with progress updates.
             rebuild: If True, delete existing data and do complete refresh.
                     If False, only sync new activities that don't exist.
+            sync_gpx: If True, also download GPX files for all activities (default: False).
+            gpx_delay: Delay in seconds between GPX downloads to avoid rate limiting (default: 1.0).
         """
         try:
             logger.info(f"Starting activity sync with splits (rebuild={rebuild})...")
@@ -908,11 +913,212 @@ class ActivitySync:
                 else:
                     progress_callback(f"✅ Synced {len(new_activities_df)} new activities, {len(all_splits)} splits")
             
+            # Optionally sync GPX files
+            if sync_gpx:
+                if progress_callback:
+                    progress_callback("Starting GPX sync...")
+                
+                # Get all activities from the combined dataframe
+                all_activities_list = []
+                for _, row in combined_df.iterrows():
+                    all_activities_list.append({
+                        'activityId': row.get('activity_id', row.get('Activity ID'))
+                    })
+                
+                gpx_count = self.sync_all_gpx(
+                    all_activities_list,
+                    progress_callback=progress_callback,
+                    delay_seconds=gpx_delay
+                )
+                
+                if progress_callback:
+                    progress_callback(f"✅ Synced GPX for {gpx_count} activities")
+            
             return True
             
         except Exception as e:
             logger.error(f"Sync with splits failed: {e}")
             return False
+
+    def _ensure_gpx_dir(self):
+        """Ensure GPX directory exists."""
+        os.makedirs(self.gpx_dir, exist_ok=True)
+
+    def _parse_gpx_bounds(self, gpx_path: str):
+        """Parse GPX file to extract bounds and point count."""
+        try:
+            import xml.etree.ElementTree as ET
+            
+            tree = ET.parse(gpx_path)
+            root = tree.getroot()
+            
+            ns = {
+                'gpx': 'http://www.topografix.com/GPX/1/1',
+            }
+            
+            min_lat = float('inf')
+            max_lat = float('-inf')
+            min_lon = float('inf')
+            max_lon = float('-inf')
+            num_points = 0
+            
+            for trkpt in root.findall('.//gpx:trkpt', ns):
+                lat = float(trkpt.get('lat'))
+                lon = float(trkpt.get('lon'))
+                
+                min_lat = min(min_lat, lat)
+                max_lat = max(max_lat, lat)
+                min_lon = min(min_lon, lon)
+                max_lon = max(max_lon, lon)
+                num_points += 1
+            
+            return min_lat, max_lat, min_lon, max_lon, num_points
+            
+        except Exception as e:
+            logger.error(f"Failed to parse GPX bounds: {e}")
+            return None, None, None, None, 0
+
+    def _save_gpx_metadata(self, metadata_df):
+        """Save GPX metadata to parquet."""
+        try:
+            import pandas as pd
+            metadata_df.to_parquet(self.gpx_metadata_file, index=False)
+            return True
+        except Exception as e:
+            logger.error(f"Failed to save GPX metadata: {e}")
+            return False
+
+    def _load_gpx_metadata(self):
+        """Load GPX metadata from parquet."""
+        try:
+            import pandas as pd
+            if os.path.exists(self.gpx_metadata_file):
+                return pd.read_parquet(self.gpx_metadata_file)
+            else:
+                return pd.DataFrame(columns=["activity_id", "file_path", "min_lat", "max_lat", 
+                                               "min_lon", "max_lon", "num_points", "file_size", 
+                                               "downloaded_at"])
+        except Exception as e:
+            logger.error(f"Failed to load GPX metadata: {e}")
+            return pd.DataFrame(columns=["activity_id", "file_path", "min_lat", "max_lat", 
+                                           "min_lon", "max_lon", "num_points", "file_size", 
+                                           "downloaded_at"])
+
+    def sync_gpx_for_activity(self, activity_id: int, progress_callback=None) -> bool:
+        """Download and store GPX for a single activity.
+        
+        Args:
+            activity_id: The Garmin activity ID
+            progress_callback: Optional progress callback
+            
+        Returns:
+            True if successful, False otherwise
+        """
+        self._ensure_gpx_dir()
+        
+        gpx_path = f"{self.gpx_dir}/{activity_id}.gpx"
+        
+        # Skip if already exists
+        if os.path.exists(gpx_path):
+            if progress_callback:
+                progress_callback(0, 0, f"GPX for activity {activity_id} already exists")
+            return True
+        
+        # Download GPX
+        try:
+            if progress_callback:
+                progress_callback(0, 0, f"Downloading GPX for activity {activity_id}...")
+            
+            success = self.client.download_gpx(activity_id, gpx_path)
+            
+            if not success:
+                if progress_callback:
+                    progress_callback(0, 0, f"Failed to download GPX for activity {activity_id}")
+                return False
+            
+            # Parse bounds
+            min_lat, max_lat, min_lon, max_lon, num_points = self._parse_gpx_bounds(gpx_path)
+            
+            if min_lat is None:
+                if progress_callback:
+                    progress_callback(0, 0, f"Failed to parse GPX for activity {activity_id}")
+                return False
+            
+            # Update metadata
+            metadata = self._load_gpx_metadata()
+            
+            # Remove existing entry if it exists
+            if not metadata.empty:
+                metadata = metadata[metadata["activity_id"] != activity_id]
+            
+            # Add new entry
+            import pandas as pd
+            new_entry = pd.DataFrame([{
+                "activity_id": activity_id,
+                "file_path": gpx_path,
+                "min_lat": min_lat,
+                "max_lat": max_lat,
+                "min_lon": min_lon,
+                "max_lon": max_lon,
+                "num_points": num_points,
+                "file_size": os.path.getsize(gpx_path),
+                "downloaded_at": pd.Timestamp.now()
+            }])
+            
+            metadata = pd.concat([metadata, new_entry], ignore_index=True)
+            self._save_gpx_metadata(metadata)
+            
+            if progress_callback:
+                progress_callback(0, 0, f"✅ GPX synced for activity {activity_id}")
+            
+            return True
+            
+        except Exception as e:
+            logger.error(f"Failed to sync GPX for activity {activity_id}: {e}")
+            if progress_callback:
+                progress_callback(0, 0, f"❌ GPX sync failed for activity {activity_id}: {e}")
+            return False
+
+    def sync_all_gpx(self, activities: list, progress_callback=None, max_workers: int = 1, delay_seconds: float = 1.0) -> int:
+        """Sync GPX files for all activities.
+        
+        Args:
+            activities: List of activity dicts with 'activityId' field
+            progress_callback: Optional progress callback
+            max_workers: Maximum concurrent downloads (default 1 to avoid rate limiting)
+            delay_seconds: Delay between downloads in seconds (default 1.0)
+            
+        Returns:
+            Number of successfully synced GPX files
+        """
+        self._ensure_gpx_dir()
+        
+        import time
+        
+        synced_count = 0
+        total = len(activities)
+        
+        for i, activity in enumerate(activities):
+            activity_id = activity.get('activityId')
+            
+            if activity_id:
+                if self.sync_gpx_for_activity(int(activity_id), progress_callback):
+                    synced_count += 1
+                
+                # Delay between downloads to avoid rate limiting
+                if i < total - 1:
+                    time.sleep(delay_seconds)
+                
+                # Update progress
+                if progress_callback:
+                    progress_callback(i + 1, total, f"Synced GPX: {synced_count}/{total}")
+            
+            # Check if we should stop (e.g., user cancelled)
+            if progress_callback and i > 0 and i % 10 == 0:
+                # Give a chance to check for cancellation
+                time.sleep(0.1)
+        
+        return synced_count
 
 
 def sync_garmin_activities(progress_callback=None):
@@ -931,22 +1137,36 @@ def sync_garmin_activities(progress_callback=None):
         return False
 
 
-def sync_garmin_activities_with_splits(progress_callback=None, rebuild: bool = False):
+def sync_garmin_activities_with_splits(progress_callback=None, rebuild: bool = False, sync_gpx: bool = None, gpx_delay: float = None):
     """Sync activities from Garmin including split data.
-    
+
     This function fetches activities and their associated splits,
     then saves them to separate CSV files: activities.csv and splits.csv.
-    
+    Optionally downloads GPX files for all activities.
+
     Args:
         progress_callback: Optional function to call with progress updates.
                           Function should accept (current, total, message) parameters.
         rebuild: If True, delete existing data and do complete refresh.
                  If False, only sync new activities that don't exist.
+        sync_gpx: If True, also download GPX files for all activities (default: from GPX_SYNC_ENABLED env var or False).
+        gpx_delay: Delay in seconds between GPX downloads to avoid rate limiting (default: from GPX_DOWNLOAD_DELAY env var or 1.0).
     """
     try:
+        # Read from environment if not provided
+        if sync_gpx is None:
+            sync_gpx = os.getenv("GPX_SYNC_ENABLED", "false").strip().lower() == "true"
+        if gpx_delay is None:
+            gpx_delay = float(os.getenv("GPX_DOWNLOAD_DELAY", "1.0"))
+        
         client = GarminPythonClient()
         sync = ActivitySync(client)
-        return sync.sync_activities_with_splits(progress_callback=progress_callback, rebuild=rebuild)
+        return sync.sync_activities_with_splits(
+            progress_callback=progress_callback,
+            rebuild=rebuild,
+            sync_gpx=sync_gpx,
+            gpx_delay=gpx_delay
+        )
     except Exception as e:
         logger.error(f"Garmin sync with splits error: {e}")
         return False
