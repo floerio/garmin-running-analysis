@@ -61,8 +61,15 @@ The **Run Explorer** page (accessible from the sidebar) allows users to:
 - View all activity and split columns with proper formatting (Distance in km, Time in HH:MM:SS, Pace in MM:SS)
 - View interactive maps for runs with GPS data (GPX files downloaded on-demand)
 - View elevation profiles showing height vs. distance for each run
+- Assign runs to tracks for route organization
 
-This feature **does not require LLM** — it reads directly from the parquet files using DuckDB, and downloads GPX files from Garmin Connect when requested.
+The **Track Management** page (accessible from the sidebar) allows users to:
+- View all tracks with statistics (number of assigned activities, creation date)
+- Edit track names
+- Delete tracks with safety confirmation (also removes all activity assignments)
+- View track maps with automatic zooming
+
+These features **do not require LLM** — they read directly from the parquet files using DuckDB, and download GPX files from Garmin Connect when requested.
 
 ---
 

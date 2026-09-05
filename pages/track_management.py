@@ -107,6 +107,26 @@ def update_track_name(track_id: int, new_name: str) -> bool:
     return save_tracks(tracks)
 
 
+def delete_track(track_id: int) -> bool:
+    """Delete a track and all its activity assignments."""
+    # Delete from tracks
+    tracks = load_tracks()
+    if tracks.empty:
+        return False
+    
+    tracks = tracks[tracks["track_id"] != track_id]
+    save_tracks(tracks)
+    
+    # Delete all assignments to this track
+    assignments_file = f"{DATA_DIR}/track_assignments.parquet"
+    if os.path.exists(assignments_file):
+        assignments = pd.read_parquet(assignments_file)
+        assignments = assignments[assignments["track_id"] != track_id]
+        assignments.to_parquet(assignments_file, index=False)
+    
+    return True
+
+
 def increment_track_activity_count(track_id: int) -> bool:
     """Increment the activity count for a track."""
     tracks = load_tracks()
@@ -131,6 +151,7 @@ def create_track_map(track: pd.Series, title: str = None) -> folium.Map:
     gpx_path = get_track_gpx_path(track)
     
     if not os.path.exists(gpx_path):
+        print(f"GPX file not found: {gpx_path}")
         return None
     
     # Parse GPX to get points
@@ -143,17 +164,27 @@ def create_track_map(track: pd.Series, title: str = None) -> folium.Map:
         ns = {'gpx': 'http://www.topografix.com/GPX/1/1'}
         
         points = []
+        min_lat = float('inf')
+        max_lat = float('-inf')
+        min_lon = float('inf')
+        max_lon = float('-inf')
+        
         for trkpt in root.findall('.//gpx:trkpt', ns):
             lat = float(trkpt.get('lat'))
             lon = float(trkpt.get('lon'))
             points.append((lat, lon))
+            
+            min_lat = min(min_lat, lat)
+            max_lat = max(max_lat, lat)
+            min_lon = min(min_lon, lon)
+            max_lon = max(max_lon, lon)
         
         if not points:
             return None
         
-        # Create map
-        center_lat = (track["min_lat"] + track["max_lat"]) / 2
-        center_lon = (track["min_lon"] + track["max_lon"]) / 2
+        # Create map centered on the track
+        center_lat = (min_lat + max_lat) / 2
+        center_lon = (min_lon + max_lon) / 2
         
         m = folium.Map(location=[center_lat, center_lon], zoom_start=13)
         
@@ -166,13 +197,14 @@ def create_track_map(track: pd.Series, title: str = None) -> folium.Map:
             popup=title or track["name"]
         ).add_to(m)
         
-        # Fit bounds
-        m.fit_bounds([[track["min_lat"], track["min_lon"]], [track["max_lat"], track["max_lon"]]])
+        # Fit bounds to the actual track points
+        m.fit_bounds([[min_lat, min_lon], [max_lat, max_lon]])
         
         return m
         
     except Exception as e:
-        st.error(f"Failed to create track map: {e}")
+        print(f"Failed to create track map: {e}")
+        st.error(f"Failed to create track map. GPX path: {gpx_path}")
         return None
 
 
@@ -206,38 +238,47 @@ def main():
     
     # Display each track
     for _, track in tracks.iterrows():
-        with st.expander(f"📍 {track['name']} (ID: {track['track_id']})", expanded=False):
+        with st.expander(f"📍 {track['name']} (ID: {track['track_id']})", expanded=True):
             col1, col2 = st.columns([2, 1])
             
             with col1:
-                # Track statistics
-                st.markdown(f"**Activities:** {track['num_activities']}")
-                st.markdown(f"**Created:** {track['created_at'].strftime('%Y-%m-%d')}")
-                st.markdown(f"**Representative Activity:** {track['representative_activity_id']}")
-                
-                # Edit name
-                new_name = st.text_input(
-                    "Track name",
-                    value=track["name"],
-                    key=f"track_name_{track['track_id']}",
-                    label_visibility="collapsed"
-                )
-                
-                if new_name != track["name"]:
-                    if st.button(f"Save", key=f"save_{track['track_id']}"):
-                        if update_track_name(track["track_id"], new_name):
-                            st.success("Track name updated!")
-                            st.rerun()
-                        else:
-                            st.error("Failed to update track name")
+                # Track name with edit and delete
+                col_name, col_actions = st.columns([3, 1])
+                with col_name:
+                    new_name = st.text_input(
+                        "Name",
+                        value=track["name"],
+                        key=f"track_name_{track['track_id']}",
+                        label_visibility="collapsed"
+                    )
+                with col_actions:
+                    if st.button("🗑️", key=f"delete_{track['track_id']}", help="Delete track"):
+                        # Safety confirmation
+                        st.warning(f"⚠️ Are you sure you want to delete track '{track['name']}'? "
+                                  f"This will also remove all {track['num_activities']} activity assignments!")
+                        if st.button(f"✅ Yes, Delete Track {track['track_id']}", key=f"confirm_delete_{track['track_id']}"):
+                            if delete_track(track["track_id"]):
+                                st.success("Track deleted!")
+                                st.rerun()
+                    
+                    if new_name != track["name"]:
+                        if st.button("💾", key=f"save_{track['track_id']}", help="Save name"):
+                            if update_track_name(track["track_id"], new_name):
+                                st.success("✅ Name updated!")
+                                st.rerun()
             
             with col2:
                 # Map preview
                 m = create_track_map(track, title=track["name"])
                 if m:
-                    st_folium(m, width="100%", height=200)
+                    st_folium(m, width="100%", height=300)
                 else:
                     st.warning("No map available")
+            
+            # Track statistics
+            st.markdown(f"**Activities:** {track['num_activities']} | **Created:** {track['created_at'].strftime('%Y-%m-%d')}")
+        
+        st.markdown("---")
     
     st.markdown("---")
     st.caption(f"Total tracks: {len(tracks)}")

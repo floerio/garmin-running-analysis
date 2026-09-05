@@ -733,14 +733,6 @@ def main():
     st.title(":material/directions_run: Run Explorer")
     st.caption("Browse your activities and view split details")
     
-    # Initialize session state
-    if "selected_activity_id" not in st.session_state:
-        st.session_state.selected_activity_id = None
-    if "selected_activity_title" not in st.session_state:
-        st.session_state.selected_activity_title = None
-    if "activities_page" not in st.session_state:
-        st.session_state.activities_page = 1
-    
     # Load data
     DATA_DIR = Path("data_files")
     data_parquet = DATA_DIR / "data.parquet"
@@ -795,11 +787,35 @@ def main():
         if col in formatted_activities.columns:
             formatted_activities[col] = formatted_activities[col].apply(format_pace)
     
+    # Add Track column
+    def get_track_name_for_activity(activity_id):
+        track_id = get_activity_track(activity_id)
+        if track_id is not None:
+            track = get_track_by_id(track_id)
+            if track is not None:
+                return track["name"]
+        return "n.a."
+    
+    if "activity_id" in formatted_activities.columns:
+        formatted_activities["Track"] = formatted_activities["activity_id"].apply(get_track_name_for_activity)
+    elif "Activity ID" in formatted_activities.columns:
+        formatted_activities["Track"] = formatted_activities["Activity ID"].apply(get_track_name_for_activity)
+    
+    # Reorder columns to put Track after Title
+    if "Track" in formatted_activities.columns and "Title" in formatted_activities.columns:
+        cols = list(formatted_activities.columns)
+        track_idx = cols.index("Track")
+        title_idx = cols.index("Title")
+        if track_idx > title_idx:
+            # Move Track to right after Title
+            cols.insert(title_idx + 1, cols.pop(track_idx))
+            formatted_activities = formatted_activities[cols]
+    
     # Pagination
     items_per_page = 15
     total_pages = max(1, (len(formatted_activities) + items_per_page - 1) // items_per_page)
     
-    # Get current page from session state
+    # Get current page from session state (will be set by widget if exists, otherwise default to 1)
     page = st.session_state.get("activities_page", 1)
     
     # Calculate page slice
@@ -903,9 +919,6 @@ def main():
                                 
                                 # Option to change assignment
                                 if st.button("Change Track Assignment"):
-                                    st.session_state.show_track_assignment = True
-                                
-                                if st.session_state.get("show_track_assignment", False):
                                     display_track_assignment_ui(activity_id, selected_title)
                             else:
                                 st.warning("Assigned to a track that no longer exists")
