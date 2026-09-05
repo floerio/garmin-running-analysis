@@ -8,6 +8,8 @@ services:
     volumes:
       - ./garmin_tokens:/root/.garminconnect
       - ./logs:/app/logs
+      - ./gpx_files:/app/gpx_files
+      - ./data_files:/app/data_files
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=proxy"

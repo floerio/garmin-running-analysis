@@ -30,6 +30,255 @@ from src.core import (
 )
 from src.garmin_client import download_gpx_for_activity
 
+# Track management
+TRACKS_FILE = f"{DATA_DIR}/tracks.parquet"
+
+
+def load_tracks() -> pd.DataFrame:
+    """Load tracks from parquet file."""
+    if os.path.exists(TRACKS_FILE):
+        return pd.read_parquet(TRACKS_FILE)
+    else:
+        return pd.DataFrame(columns=[
+            "track_id", "name", "representative_activity_id", 
+            "created_at", "num_activities", "min_lat", "max_lat", 
+            "min_lon", "max_lon"
+        ])
+
+
+def save_tracks(tracks_df: pd.DataFrame) -> bool:
+    """Save tracks to parquet file."""
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        tracks_df.to_parquet(TRACKS_FILE, index=False)
+        return True
+    except Exception as e:
+        st.error(f"Failed to save tracks: {e}")
+        return False
+
+
+def get_next_track_id() -> int:
+    """Get the next available track ID."""
+    tracks = load_tracks()
+    if tracks.empty:
+        return 1
+    return int(tracks["track_id"].max()) + 1
+
+
+def create_track_from_activity(activity_id: int, name: str = "Unnamed Track") -> pd.DataFrame:
+    """Create a new track from an activity's GPX data."""
+    tracks = load_tracks()
+    
+    # Get GPX metadata for the activity
+    metadata = load_gpx_metadata()
+    activity_meta = metadata[metadata["activity_id"] == activity_id]
+    
+    if activity_meta.empty:
+        # Don't use st.error here as this might be called from non-Streamlit context
+        return tracks
+    
+    meta = activity_meta.iloc[0]
+    
+    new_track = pd.DataFrame([{
+        "track_id": get_next_track_id(),
+        "name": name,
+        "representative_activity_id": activity_id,
+        "created_at": pd.Timestamp.now(),
+        "num_activities": 0,  # Will be incremented by assign_activity_to_track
+        "min_lat": meta["min_lat"],
+        "max_lat": meta["max_lat"],
+        "min_lon": meta["min_lon"],
+        "max_lon": meta["max_lon"]
+    }])
+    
+    tracks = pd.concat([tracks, new_track], ignore_index=True)
+    save_result = save_tracks(tracks)
+    if save_result:
+        print(f"✅ Track '{name}' created and saved successfully")
+    else:
+        print(f"❌ Failed to save track '{name}'")
+    return tracks
+
+
+def update_track_name(track_id: int, new_name: str) -> bool:
+    """Update a track's name."""
+    tracks = load_tracks()
+    if tracks.empty:
+        return False
+    mask = tracks["track_id"] == track_id
+    if not mask.any():
+        return False
+    tracks.loc[mask, "name"] = new_name
+    return save_tracks(tracks)
+
+
+def increment_track_activity_count(track_id: int) -> bool:
+    """Increment the activity count for a track."""
+    tracks = load_tracks()
+    if tracks.empty:
+        return False
+    mask = tracks["track_id"] == track_id
+    if not mask.any():
+        return False
+    tracks.loc[mask, "num_activities"] += 1
+    return save_tracks(tracks)
+
+
+def decrement_track_activity_count(track_id: int) -> bool:
+    """Decrement the activity count for a track."""
+    tracks = load_tracks()
+    if tracks.empty:
+        return False
+    mask = tracks["track_id"] == track_id
+    if not mask.any():
+        return False
+    tracks.loc[mask, "num_activities"] = tracks.loc[mask, "num_activities"] - 1
+    return save_tracks(tracks)
+
+
+def find_matching_track(activity_id: int) -> int:
+    """Find a matching track for an activity using fuzzy matching.
+    
+    Returns track_id if match found, None otherwise.
+    """
+    tracks = load_tracks()
+    if tracks.empty:
+        return None
+    
+    # Get GPX metadata for the activity
+    metadata = load_gpx_metadata()
+    activity_meta = metadata[metadata["activity_id"] == activity_id]
+    
+    if activity_meta.empty:
+        return None
+    
+    activity = activity_meta.iloc[0]
+    
+    # Simple matching: check if activity's bounding box overlaps with track's bounding box
+    # This is a simple first approach - can be enhanced later
+    for _, track in tracks.iterrows():
+        # Check if bounding boxes overlap
+        lat_overlap = not (activity["max_lat"] < track["min_lat"] or activity["min_lat"] > track["max_lat"])
+        lon_overlap = not (activity["max_lon"] < track["min_lon"] or activity["min_lon"] > track["max_lon"])
+        
+        if lat_overlap and lon_overlap:
+            # Bounding boxes overlap - this is a potential match
+            # For now, return the first overlapping track
+            # Later: add more sophisticated matching (e.g., percentage overlap)
+            return int(track["track_id"])
+    
+    return None
+
+
+def assign_activity_to_track(activity_id: int, track_id: int = None, create_new: bool = False, track_name: str = None) -> bool:
+    """Assign an activity to a track.
+    
+    Args:
+        activity_id: The activity ID
+        track_id: Track ID to assign to (None to auto-detect or create new)
+        create_new: If True, create a new track (bypasses auto-detection)
+        track_name: Name for new track (if creating)
+        
+    Returns:
+        True if assignment successful
+    """
+    # Load existing track assignments
+    assignments_file = f"{DATA_DIR}/track_assignments.parquet"
+    
+    try:
+        if os.path.exists(assignments_file):
+            assignments = pd.read_parquet(assignments_file)
+        else:
+            assignments = pd.DataFrame(columns=["activity_id", "track_id", "assigned_at"])
+        
+        # Get existing assignment for this activity (before removing)
+        existing_assignment = assignments[assignments["activity_id"] == activity_id]
+        old_track_id = None
+        if not existing_assignment.empty:
+            old_track_id = existing_assignment.iloc[0]["track_id"]
+        
+        # Check if already assigned to the target track
+        already_assigned_to_target = False
+        if old_track_id == track_id:
+            already_assigned_to_target = True
+        
+        # Remove existing assignment for this activity
+        assignments = assignments[assignments["activity_id"] != activity_id]
+        
+        # Determine track_id and whether we created a new track
+        track_created = False
+        if track_id is None:
+            if create_new:
+                # User explicitly wants to create a new track - bypass auto-detection
+                tracks_df = create_track_from_activity(activity_id, track_name or "Unnamed Track")
+                if not tracks_df.empty:
+                    # Get the track we just created (should be the last one)
+                    new_track = tracks_df.iloc[-1]
+                    track_id = int(new_track["track_id"])
+                    track_created = True
+            else:
+                # Try auto-detect
+                track_id = find_matching_track(activity_id)
+        
+        if track_id is not None:
+            # Add new assignment
+            new_assignment = pd.DataFrame([{
+                "activity_id": activity_id,
+                "track_id": track_id,
+                "assigned_at": pd.Timestamp.now()
+            }])
+            assignments = pd.concat([assignments, new_assignment], ignore_index=True)
+            
+            # Save assignments
+            os.makedirs(DATA_DIR, exist_ok=True)
+            assignments.to_parquet(assignments_file, index=False)
+            
+            # Update track activity counts
+            # If there was an old assignment to a different track, decrement it
+            if old_track_id is not None and old_track_id != track_id:
+                decrement_track_activity_count(old_track_id)
+            
+            # Increment new track (if not already assigned to it, or if newly created)
+            if not already_assigned_to_target or track_created:
+                increment_track_activity_count(track_id)
+            
+            return True
+        
+        return False
+        
+    except Exception as e:
+        st.error(f"Failed to assign activity to track: {e}")
+        return False
+
+
+def get_activity_track(activity_id: int) -> int:
+    """Get the track ID assigned to an activity, or None if not assigned."""
+    assignments_file = f"{DATA_DIR}/track_assignments.parquet"
+    
+    if not os.path.exists(assignments_file):
+        return None
+    
+    assignments = pd.read_parquet(assignments_file)
+    match = assignments[assignments["activity_id"] == activity_id]
+    
+    if match.empty:
+        return None
+    
+    return int(match.iloc[0]["track_id"])
+
+
+def get_track_by_id(track_id: int) -> pd.Series:
+    """Get a track by its ID."""
+    tracks = load_tracks()
+    if tracks.empty:
+        return None
+    
+    match = tracks[tracks["track_id"] == track_id]
+    if match.empty:
+        return None
+    
+    return match.iloc[0]
+
 
 def format_duration(value) -> str:
     """Format duration to HH:MM:SS. Handles both seconds (float) and already-formatted strings."""
@@ -110,6 +359,11 @@ def parse_gpx_file(gpx_path: str):
     try:
         import xml.etree.ElementTree as ET
         
+        # Check if file exists
+        if not os.path.exists(gpx_path):
+            st.error(f"GPX file not found: {gpx_path}")
+            return None, None, None, None, None
+        
         tree = ET.parse(gpx_path)
         root = tree.getroot()
         
@@ -142,7 +396,8 @@ def parse_gpx_file(gpx_path: str):
         return points, min_lat, max_lat, min_lon, max_lon
         
     except Exception as e:
-        st.error(f"Failed to parse GPX file: {e}")
+        # Don't use st.error here as this might be called from non-Streamlit context
+        print(f"Failed to parse GPX file: {e}")
         return None, None, None, None, None
 
 
@@ -218,6 +473,10 @@ def parse_gpx_with_elevation(gpx_path: str):
         import xml.etree.ElementTree as ET
         from datetime import datetime
         
+        # Check if file exists
+        if not os.path.exists(gpx_path):
+            return None, None, None, None, None
+        
         tree = ET.parse(gpx_path)
         root = tree.getroot()
         
@@ -259,7 +518,8 @@ def parse_gpx_with_elevation(gpx_path: str):
         return points, min_lat, max_lat, min_lon, max_lon
         
     except Exception as e:
-        st.error(f"Failed to parse GPX file: {e}")
+        # Don't use st.error here as this might be called from non-Streamlit context
+        print(f"Failed to parse GPX file: {e}")
         return None, None, None, None, None
 
 
@@ -381,10 +641,25 @@ def download_and_store_gpx(activity_id: int) -> bool:
         return False
     
     # Parse GPX to get bounds
+    if not os.path.exists(gpx_path):
+        st.error(f"GPX file not found at {gpx_path}")
+        return False
+    
+    # Check file size
+    file_size = os.path.getsize(gpx_path)
+    if file_size == 0:
+        st.error(f"GPX file is empty at {gpx_path}. This activity may not have GPS data (e.g., indoor treadmill run).")
+        return False
+    
+    # Check if file is too small to be valid GPX
+    if file_size < 100:  # Valid GPX files are typically > 100 bytes
+        st.error(f"GPX file is too small ({file_size} bytes) at {gpx_path}. This activity may not have GPS data.")
+        return False
+    
     points, min_lat, max_lat, min_lon, max_lon = parse_gpx_file(gpx_path)
     
     if points is None:
-        st.error(f"Failed to parse GPX file for activity {activity_id}")
+        st.error(f"Failed to parse GPX file for activity {activity_id} at {gpx_path} (size: {file_size} bytes). The file may be corrupted or this activity may not have GPS data.")
         return False
     
     # Store metadata
@@ -550,7 +825,7 @@ def main():
             "Page",
             min_value=1,
             max_value=total_pages,
-            value=page,
+            value=st.session_state.get("activities_page", 1),
             key="activities_page"
         )
     with col_count:
@@ -570,10 +845,6 @@ def main():
             selected_activity = formatted_activities.iloc[selected_global_idx]
             activity_id = selected_activity.get("activity_id") or selected_activity.get("Activity ID")
             selected_title = selected_activity["Title"]
-            
-            # Store in session state
-            st.session_state.selected_activity_id = activity_id
-            st.session_state.selected_activity_title = selected_title
             
             # --- Splits Table ---
             st.subheader(f"📊 Splits for: {selected_title}")
@@ -616,9 +887,180 @@ def main():
                     st.markdown("---")
                     st.subheader("🗺️ Map")
                     display_map_for_activity(activity_id, selected_title)
+                    
+                    # --- Track Assignment Section ---
+                    if has_gpx_data(activity_id):
+                        st.markdown("---")
+                        st.subheader("🏷️ Assign Track")
+                        
+                        # Check if already assigned
+                        current_track_id = get_activity_track(activity_id)
+                        
+                        if current_track_id is not None:
+                            track = get_track_by_id(current_track_id)
+                            if track is not None:
+                                st.info(f"This run is assigned to track: **{track['name']}** (ID: {track['track_id']})")
+                                
+                                # Option to change assignment
+                                if st.button("Change Track Assignment"):
+                                    st.session_state.show_track_assignment = True
+                                
+                                if st.session_state.get("show_track_assignment", False):
+                                    display_track_assignment_ui(activity_id, selected_title)
+                            else:
+                                st.warning("Assigned to a track that no longer exists")
+                                display_track_assignment_ui(activity_id, selected_title)
+                        else:
+                            # Not assigned yet
+                            display_track_assignment_ui(activity_id, selected_title)
                 
             else:
                 st.warning("No activity_id found for this activity.")
+
+
+def display_track_assignment_ui(activity_id: int, activity_title: str):
+    """Display UI for assigning an activity to a track."""
+    tracks = load_tracks()
+    
+    # Try auto-detect
+    auto_track_id = find_matching_track(activity_id)
+    
+    col1, col2 = st.columns([2, 1])
+    
+    with col1:
+        if not tracks.empty:
+            # Auto-detect option
+            if auto_track_id is not None:
+                track = get_track_by_id(auto_track_id)
+                st.info(f"Auto-detected track: **{track['name']}**")
+                
+                # Option to accept or override
+                option = st.radio(
+                    "Choose an option:",
+                    ["Accept auto-detection", "Select different track", "Create new track"],
+                    key=f"track_option_{activity_id}"
+                )
+                
+                if option == "Accept auto-detection":
+                    if st.button("Confirm Assignment", key=f"confirm_auto_{activity_id}"):
+                        if assign_activity_to_track(activity_id, track_id=auto_track_id):
+                            st.success("Run assigned to track!")
+                            st.rerun()
+                
+                elif option == "Select different track":
+                    track_names = tracks["name"].tolist()
+                    selected_name = st.selectbox(
+                        "Select track:",
+                        track_names,
+                        key=f"select_track_{activity_id}"
+                    )
+                    selected_track = tracks[tracks["name"] == selected_name].iloc[0]
+                    
+                    if st.button("Assign to Selected Track", key=f"assign_selected_{activity_id}"):
+                        if assign_activity_to_track(activity_id, track_id=selected_track["track_id"]):
+                            st.success("Run assigned to track!")
+                            st.rerun()
+                
+                elif option == "Create new track":
+                    track_name = st.text_input(
+                        "New track name:",
+                        value=f"{activity_title}",
+                        key=f"new_track_name_{activity_id}"
+                    )
+                    if st.button("Create and Assign", key=f"create_assign_{activity_id}"):
+                        result = assign_activity_to_track(
+                            activity_id,
+                            create_new=True,
+                            track_name=track_name
+                        )
+                        if result:
+                            st.success("New track created and run assigned!")
+                        else:
+                            st.error("Failed to create track. Check console for details.")
+            else:
+                # No auto-detection, show manual options
+                st.info("No matching track found automatically.")
+                
+                if not tracks.empty:
+                    option = st.radio(
+                        "Choose an option:",
+                        ["Select existing track", "Create new track"],
+                        key=f"track_option_{activity_id}"
+                    )
+                    
+                    if option == "Select existing track":
+                        track_names = tracks["name"].tolist()
+                        selected_name = st.selectbox(
+                            "Select track:",
+                            track_names,
+                            key=f"select_track_{activity_id}"
+                        )
+                        selected_track = tracks[tracks["name"] == selected_name].iloc[0]
+                        
+                        if st.button("Assign to Selected Track", key=f"assign_selected_{activity_id}"):
+                            if assign_activity_to_track(activity_id, track_id=selected_track["track_id"]):
+                                st.success("Run assigned to track!")
+                                st.rerun()
+                    
+                    elif option == "Create new track":
+                        track_name = st.text_input(
+                            "New track name:",
+                            value=f"{activity_title}",
+                            key=f"new_track_name_{activity_id}"
+                        )
+                        if st.button("Create and Assign", key=f"create_assign_{activity_id}"):
+                            result = assign_activity_to_track(
+                                activity_id,
+                                create_new=True,
+                                track_name=track_name
+                            )
+                            if result:
+                                st.success("New track created and run assigned!")
+                            else:
+                                st.error("Failed to create track. Check console for details.")
+                else:
+                    # No tracks exist yet
+                    track_name = st.text_input(
+                        "New track name:",
+                        value=f"{activity_title}",
+                        key=f"new_track_name_{activity_id}"
+                    )
+                    if st.button("Create and Assign", key=f"create_assign_{activity_id}"):
+                        result = assign_activity_to_track(
+                            activity_id,
+                            create_new=True,
+                            track_name=track_name
+                        )
+                        if result:
+                            st.success("New track created and run assigned!")
+                        else:
+                            st.error("Failed to create track. Check console for details.")
+        
+        else:
+            # No tracks exist yet
+            st.info("No tracks exist yet.")
+            track_name = st.text_input(
+                "New track name:",
+                value=f"{activity_title}",
+                key=f"new_track_name_{activity_id}"
+            )
+            if st.button("Create and Assign", key=f"create_assign_{activity_id}"):
+                result = assign_activity_to_track(
+                    activity_id,
+                    create_new=True,
+                    track_name=track_name
+                )
+                if result:
+                    st.success("New track created and run assigned!")
+                else:
+                    st.error("Failed to create track. Check console for details.")
+    
+    with col2:
+        # Show existing tracks for reference
+        if not tracks.empty:
+            st.markdown("**Existing Tracks:**")
+            for _, track in tracks.iterrows():
+                st.markdown(f"- {track['name']} ({track['num_activities']} runs)")
 
 
 if __name__ == "__main__":

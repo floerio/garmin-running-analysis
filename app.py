@@ -54,6 +54,7 @@ if authenticated:
     pages = st.navigation([
         st.Page("pages/chat.py",        title="Chat",          icon=":material/chat:"),
         st.Page("pages/run_explorer.py", title="Run Explorer", icon=":material/directions_run:"),
+        st.Page("pages/track_management.py", title="Track Management", icon=":material/route:"),
         st.Page("pages/config.py",      title="Configuration", icon=":material/settings:"),
         st.Page("pages/sql_browser.py", title="SQL Browser",   icon=":material/manage_search:"),
         st.Page("pages/log.py",         title="Log",           icon=":material/article:"),

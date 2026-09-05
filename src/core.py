@@ -25,8 +25,11 @@ from . import prompt_manager
 # ── Logging setup ─────────────────────────────────────────────────────────────
 # Ensure logs directory exists
 import os
+import sys
+import warnings
 os.makedirs("logs", exist_ok=True)
 
+# Configure logging to file
 logging.basicConfig(
     filename="logs/app.log",
     level=logging.WARNING,
@@ -34,6 +37,23 @@ logging.basicConfig(
     datefmt="%Y-%m-%d %H:%M:%S",
 )
 logger = logging.getLogger(__name__)
+
+# Also add console handler to see warnings in Streamlit console
+console_handler = logging.StreamHandler(sys.stdout)
+console_handler.setLevel(logging.WARNING)
+console_handler.setFormatter(logging.Formatter('%(asctime)s [%(levelname)s] %(message)s'))
+logger.addHandler(console_handler)
+
+# Redirect Python warnings to logging
+warnings.filterwarnings("default")
+
+# Custom warning handler
+class WarningToLogHandler(logging.Handler):
+    def emit(self, record):
+        logger.warning(f"Python Warning: {record.getMessage()}")
+
+# Set up warnings to use our logger
+logging.captureWarnings(True)
 
 client = OpenAI(
     api_key=os.getenv("OPENAI_API_KEY"),
