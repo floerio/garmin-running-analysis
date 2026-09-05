@@ -59,8 +59,10 @@ The **Run Explorer** page (accessible from the sidebar) allows users to:
 - Click any row to view its split data below
 - Navigate through pages using the pagination controls
 - View all activity and split columns with proper formatting (Distance in km, Time in HH:MM:SS, Pace in MM:SS)
+- View interactive maps for runs with GPS data (GPX files downloaded on-demand)
+- View elevation profiles showing height vs. distance for each run
 
-This feature **does not require LLM** — it reads directly from the parquet files using DuckDB.
+This feature **does not require LLM** — it reads directly from the parquet files using DuckDB, and downloads GPX files from Garmin Connect when requested.
 
 ---
 

@@ -40,7 +40,7 @@ ofl-running-analysis/
 │   ├── log.py                # Log viewer page (level filter, refresh, clear)
 │   ├── login.py              # Login page (served when APP_PASSWORD is set and user is unauthenticated)
 │   ├── sql_browser.py        # SQL Browser page (editor, sample queries, schema sidebar, CSV download)
-│   └── run_explorer.py       # Run Explorer: browse activities, click to view splits (no LLM)
+│   └── run_explorer.py       # Run Explorer: browse activities, click to view splits, maps, and elevation profiles (no LLM)
 ├── src/
 │   ├── core.py               # ALL shared logic: DuckDB, LLM calls, chart rendering, **schema includes splits table**
 │   ├── prompt_manager.py     # Prompt loading, saving, rendering, reverting
@@ -287,7 +287,7 @@ tail -f ~/apps/ofl-running-analysis/logs/app.log
 - **Progress Display** — Text-only status updates with clear phase separation (X/Y format) and reset counters
 - **Split Data Organization** — All data files in `data_files/` subfolder; splits linked to activities by `activity_id`
 - **Raw Data Preservation** — Distances stored in meters; **LLM always converts to kilometres in answers**
-- **Run Explorer** — Direct data browsing without LLM: paginated activities table, click to view splits
+- **Run Explorer** — Direct data browsing without LLM: paginated activities table, click to view splits, maps, and elevation profiles
 
 ---
 

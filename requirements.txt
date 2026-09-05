@@ -7,3 +7,5 @@ streamlit
 reportlab
 requests
 garminconnect
+folium
+streamlit-folium

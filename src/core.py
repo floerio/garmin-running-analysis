@@ -45,6 +45,8 @@ CSV_FILE = f"{DATA_DIR}/data.csv"
 PARQUET_FILE = f"{DATA_DIR}/data.parquet"
 SPLITS_CSV_FILE = f"{DATA_DIR}/splits.csv"
 SPLITS_PARQUET_FILE = f"{DATA_DIR}/splits.parquet"
+GPX_DIR = "gpx_files"
+GPX_METADATA_FILE = f"{DATA_DIR}/gpx_metadata.parquet"
 MODEL = os.getenv("OPENAI_MODEL", "gpt-4o")
 MODEL_SELECTION_POSSIBLE = os.getenv("MODEL_SELECTION_POSSIBLE", "").strip().lower() == "true"
 
@@ -839,3 +841,85 @@ def sync_garmin_activities():
     """Sync activities from Garmin Connect to local CSV."""
     from .garmin_client import sync_garmin_activities as _sync_garmin_activities
     return _sync_garmin_activities()
+
+
+# ── GPX Utilities ────────────────────────────────────────────────────────────
+
+def get_gpx_metadata_path() -> str:
+    """Get the path to the GPX metadata parquet file."""
+    return GPX_METADATA_FILE
+
+
+def get_gpx_file_path(activity_id: int) -> str:
+    """Get the path to the GPX file for an activity."""
+    return f"{GPX_DIR}/{activity_id}.gpx"
+
+
+def ensure_gpx_dir():
+    """Ensure the GPX directory exists."""
+    os.makedirs(GPX_DIR, exist_ok=True)
+
+
+def load_gpx_metadata() -> pd.DataFrame:
+    """Load GPX metadata from parquet file. Returns empty DataFrame if file doesn't exist."""
+    ensure_gpx_dir()
+    if os.path.exists(GPX_METADATA_FILE):
+        return pd.read_parquet(GPX_METADATA_FILE)
+    else:
+        return pd.DataFrame(columns=["activity_id", "file_path", "min_lat", "max_lat", 
+                                       "min_lon", "max_lon", "num_points", "file_size", 
+                                       "downloaded_at"])
+
+
+def save_gpx_metadata(metadata_df: pd.DataFrame) -> bool:
+    """Save GPX metadata to parquet file."""
+    ensure_gpx_dir()
+    try:
+        metadata_df.to_parquet(GPX_METADATA_FILE, index=False)
+        return True
+    except Exception as e:
+        logger.error(f"Failed to save GPX metadata: {e}")
+        return False
+
+
+def has_gpx_data(activity_id: int) -> bool:
+    """Check if GPX data exists for an activity."""
+    metadata = load_gpx_metadata()
+    return activity_id in metadata["activity_id"].values if not metadata.empty else False
+
+
+def get_gpx_metadata_for_activity(activity_id: int) -> Optional[pd.Series]:
+    """Get GPX metadata for a specific activity. Returns None if not found."""
+    metadata = load_gpx_metadata()
+    if metadata.empty:
+        return None
+    result = metadata[metadata["activity_id"] == activity_id]
+    if result.empty:
+        return None
+    return result.iloc[0]
+
+
+def add_gpx_metadata(activity_id: int, file_path: str, min_lat: float, max_lat: float,
+                     min_lon: float, max_lon: float, num_points: int, file_size: int) -> bool:
+    """Add or update GPX metadata for an activity."""
+    metadata = load_gpx_metadata()
+    
+    # Remove existing entry if it exists
+    if not metadata.empty:
+        metadata = metadata[metadata["activity_id"] != activity_id]
+    
+    # Add new entry
+    new_entry = pd.DataFrame([{
+        "activity_id": activity_id,
+        "file_path": file_path,
+        "min_lat": min_lat,
+        "max_lat": max_lat,
+        "min_lon": min_lon,
+        "max_lon": max_lon,
+        "num_points": num_points,
+        "file_size": file_size,
+        "downloaded_at": pd.Timestamp.now()
+    }])
+    
+    metadata = pd.concat([metadata, new_entry], ignore_index=True)
+    return save_gpx_metadata(metadata)

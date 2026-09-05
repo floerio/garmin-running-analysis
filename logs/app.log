@@ -1,2 +1,7 @@
 2026-09-05 12:20:46 [WARNING] mobile+cffi returned 429: GarminConnectTooManyRequestsError: Mobile login returned 429 — IP rate limited by Garmin
 2026-09-05 12:20:46 [WARNING] mobile+requests returned 429: GarminConnectTooManyRequestsError: Mobile login returned 429 — IP rate limited by Garmin
+2026-09-05 14:23:40 [ERROR] GPX download error: 'GarminPythonClient' object has no attribute 'download_gpx'
+2026-09-05 14:29:09 [WARNING] mobile+cffi returned 429: GarminConnectTooManyRequestsError: Mobile login returned 429 — IP rate limited by Garmin
+2026-09-05 14:29:09 [WARNING] mobile+requests returned 429: GarminConnectTooManyRequestsError: Mobile login returned 429 — IP rate limited by Garmin
+2026-09-05 14:32:00 [WARNING] mobile+cffi returned 429: GarminConnectTooManyRequestsError: Mobile login returned 429 — IP rate limited by Garmin
+2026-09-05 14:32:00 [WARNING] mobile+requests returned 429: GarminConnectTooManyRequestsError: Mobile login returned 429 — IP rate limited by Garmin

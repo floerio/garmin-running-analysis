@@ -29,7 +29,7 @@ A personal AI-powered data assistant for Garmin running data. Ask questions in p
 - 📊 **Split data support** — full support for Garmin split/lap data with separate `splits.csv` and `splits.parquet` files
 - 📊 **SQL uses splits** — questions like "analyse my last run" now automatically use split data for detailed analysis
 - 🔎 **SQL Browser splits support** — can now query the splits table directly
-- 🏃 **Run Explorer** — browse activities in a paginated table, click to view splits (no LLM required)
+- 🏃 **Run Explorer** — browse activities in a paginated table, click to view splits, maps, and elevation profiles (no LLM required)
 - 📊 **Collapsible schema** — view data and splits table schemas in separate collapsible sections with column counts
 - 🕓 **Conversation history** — multi-turn questions with full context
 - 📋 **Prompt history** — persisted across sessions, re-run with one click
@@ -218,7 +218,7 @@ garmin-running-analysis/
 │   ├── log.py                    # Log viewer page
 │   ├── login.py                  # Login page (when APP_PASSWORD is set)
 │   ├── sql_browser.py            # SQL Browser page
-│   └── run_explorer.py           # Run Explorer: browse activities and view splits
+│   └── run_explorer.py           # Run Explorer: browse activities, view splits, maps, and elevation profiles
 ├── src/
 │   ├── core.py                   # Shared logic: DuckDB, LLM calls, chart rendering
 │   ├── prompt_manager.py         # Prompt loading, saving, rendering, reverting

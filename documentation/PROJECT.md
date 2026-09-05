@@ -207,7 +207,7 @@ Opens in the browser at `http://localhost:8501`. Supports:
 | **Chat** | `pages/chat.py` | Main chat interface |
 | **Config** | `pages/config.py` | Model selector (when enabled), data upload/download, prompt editor, query editor, data dictionary editor, business glossary editor, chart toggle, chat mode toggle, follow-up suggestions toggle, **Garmin Connect sync with progress bars** |
 | **SQL Browser** | `pages/sql_browser.py` | Write and run DuckDB SQL directly; schema sidebar; sample queries; CSV download |
-| **Run Explorer** | `pages/run_explorer.py` | Browse activities with pagination, click to view splits; no LLM required |
+| **Run Explorer** | `pages/run_explorer.py` | Browse activities with pagination, click to view splits, maps, and elevation profiles; no LLM required |
 | **Log** | `pages/log.py` | View `app.log` with level filtering, refresh, and clear |
 | **Login** | `pages/login.py` | Password entry; only served when `APP_PASSWORD` is set and user is unauthenticated |
 
@@ -397,7 +397,7 @@ All LLM prompts are externalized into Markdown files for runtime editing.
 | **`data.csv` baked into image** | No volume mount needed; deploy script handles updates via a new image build |
 | **Token persistence** | Garmin OAuth tokens persisted in `garmin_tokens/` via Docker volume mount; survives container restarts |
 | **Log persistence** | Application logs persisted to `logs/app.log` via Docker volume mount; accessible from host filesystem |
-| **Run Explorer** | Browse activities with pagination, click to view splits; no LLM required |
+| **Run Explorer** | Browse activities with pagination, click to view splits, maps, and elevation profiles; no LLM required |
 | **Garmin Connect Integration** | `src/garmin_client.py` handles authentication, pagination, split data fetching, and European decimal format conversion |
 | **Progress Display** | Text-only status updates with clear phase separation (X/Y format) and reset counters between operations |
 | **Split Data Organization** | All data files stored in `data_files/` subfolder; splits in separate files linked by `activity_id` |

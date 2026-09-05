@@ -448,6 +448,53 @@ class GarminPythonClient:
             logger.error(f"Failed to fetch details for activity {activity_id}: {e}")
             return {}
 
+    def download_gpx(self, activity_id: int, output_path: str) -> bool:
+        """Download GPX file for a specific activity.
+        
+        Args:
+            activity_id: The Garmin activity ID
+            output_path: Path where to save the GPX file
+            
+        Returns:
+            True if download succeeded, False otherwise
+        """
+        if not self._authenticate():
+            logger.error("Failed to authenticate with Garmin Connect. Check GARMIN_EMAIL and GARMIN_PASSWORD environment variables.")
+            return False
+        
+        try:
+            logger.info(f"Downloading GPX for activity {activity_id}...")
+            
+            # Download GPX file using download_activity with GPX format
+            gpx_data = self.garmin_client.download_activity(
+                str(activity_id),
+                self.garmin_client.ActivityDownloadFormat.GPX
+            )
+            
+            if not gpx_data:
+                logger.error(f"No GPX data returned for activity {activity_id}. Activity may not have GPS data.")
+                return False
+            
+            # Ensure output directory exists
+            os.makedirs(os.path.dirname(output_path), exist_ok=True)
+            
+            # Save to file
+            with open(output_path, 'wb') as f:
+                f.write(gpx_data)
+            
+            logger.info(f"✅ GPX saved to {output_path}")
+            return True
+            
+        except GarminConnectAuthenticationError as e:
+            logger.error(f"Garmin authentication error for activity {activity_id}: {e}")
+            return False
+        except GarminConnectTooManyRequestsError as e:
+            logger.error(f"Garmin rate limit exceeded for activity {activity_id}: {e}")
+            return False
+        except Exception as e:
+            logger.error(f"Failed to download GPX for activity {activity_id}: {type(e).__name__}: {e}")
+            return False
+
 
 class ActivitySync:
     """Same ActivitySync class as before - handles CSV synchronization"""
@@ -902,6 +949,24 @@ def sync_garmin_activities_with_splits(progress_callback=None, rebuild: bool = F
         return sync.sync_activities_with_splits(progress_callback=progress_callback, rebuild=rebuild)
     except Exception as e:
         logger.error(f"Garmin sync with splits error: {e}")
+        return False
+
+
+def download_gpx_for_activity(activity_id: int, output_path: str) -> bool:
+    """Convenience function to download GPX for an activity.
+    
+    Args:
+        activity_id: The Garmin activity ID
+        output_path: Path where to save the GPX file
+        
+    Returns:
+        True if download succeeded, False otherwise
+    """
+    try:
+        client = GarminPythonClient()
+        return client.download_gpx(activity_id, output_path)
+    except Exception as e:
+        logger.error(f"GPX download error: {e}")
         return False
 
 

@@ -7,8 +7,28 @@ Allows users to browse activities and view split details without using the LLM.
 import streamlit as st
 import duckdb
 import pandas as pd
+import folium
+from streamlit_folium import st_folium
 from pathlib import Path
 from datetime import datetime
+import os
+import sys
+
+# Add src to path for imports
+sys.path.insert(0, str(Path(__file__).parent.parent))
+from src.core import (
+    DATA_DIR,
+    GPX_DIR,
+    GPX_METADATA_FILE,
+    load_gpx_metadata,
+    save_gpx_metadata,
+    has_gpx_data,
+    get_gpx_metadata_for_activity,
+    get_gpx_file_path,
+    ensure_gpx_dir,
+    add_gpx_metadata,
+)
+from src.garmin_client import download_gpx_for_activity
 
 
 def format_duration(value) -> str:
@@ -79,6 +99,352 @@ def format_pace_from_speed(speed_mps: float) -> str:
     minutes = int(pace_seconds_per_km // 60)
     seconds = int(pace_seconds_per_km % 60)
     return f"{minutes}:{seconds:02d}"
+
+
+def parse_gpx_file(gpx_path: str):
+    """Parse a GPX file and extract track points and bounds.
+    
+    Returns:
+        tuple: (list of (lat, lon) tuples, min_lat, max_lat, min_lon, max_lon) or (None, None, None, None, None) on error
+    """
+    try:
+        import xml.etree.ElementTree as ET
+        
+        tree = ET.parse(gpx_path)
+        root = tree.getroot()
+        
+        # Namespace handling for GPX
+        ns = {
+            'gpx': 'http://www.topografix.com/GPX/1/1',
+            'gpxtpx': 'http://www.garmin.com/xmlschemas/TrackPointExtension/v1',
+        }
+        
+        points = []
+        min_lat = float('inf')
+        max_lat = float('-inf')
+        min_lon = float('inf')
+        max_lon = float('-inf')
+        
+        # Find all track points
+        for trkpt in root.findall('.//gpx:trkpt', ns):
+            lat = float(trkpt.get('lat'))
+            lon = float(trkpt.get('lon'))
+            points.append((lat, lon))
+            
+            min_lat = min(min_lat, lat)
+            max_lat = max(max_lat, lat)
+            min_lon = min(min_lon, lon)
+            max_lon = max(max_lon, lon)
+        
+        if not points:
+            return None, None, None, None, None
+        
+        return points, min_lat, max_lat, min_lon, max_lon
+        
+    except Exception as e:
+        st.error(f"Failed to parse GPX file: {e}")
+        return None, None, None, None, None
+
+
+def create_folium_map(points: list, min_lat: float, max_lat: float, 
+                      min_lon: float, max_lon: float, title: str = "Run Map") -> folium.Map:
+    """Create a Folium map with the run track.
+    
+    Args:
+        points: List of (lat, lon) tuples
+        min_lat, max_lat, min_lon, max_lon: Bounding box for map centering
+        title: Map title
+        
+    Returns:
+        folium.Map object
+    """
+    # Calculate center
+    center_lat = (min_lat + max_lat) / 2
+    center_lon = (min_lon + max_lon) / 2
+    
+    # Create map centered on the run
+    m = folium.Map(location=[center_lat, center_lon], zoom_start=13)
+    
+    # Add title
+    folium.map.Marker(
+        [center_lat, center_lon],
+        popup=title,
+        icon=folium.Icon(color="blue", icon="info-sign")
+    ).add_to(m)
+    
+    # Add track line
+    folium.PolyLine(
+        points,
+        color="red",
+        weight=3,
+        opacity=0.8,
+        popup=title
+    ).add_to(m)
+    
+    # Fit bounds
+    m.fit_bounds([[min_lat, min_lon], [max_lat, max_lon]])
+    
+    return m
+
+
+def haversine(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Calculate distance between two points in meters using haversine formula."""
+    from math import radians, sin, cos, sqrt, atan2
+    
+    R = 6371000  # Earth radius in meters
+    
+    lat1_rad = radians(lat1)
+    lon1_rad = radians(lon1)
+    lat2_rad = radians(lat2)
+    lon2_rad = radians(lon2)
+    
+    dlat = lat2_rad - lat1_rad
+    dlon = lon2_rad - lon1_rad
+    
+    a = sin(dlat / 2)**2 + cos(lat1_rad) * cos(lat2_rad) * sin(dlon / 2)**2
+    c = 2 * atan2(sqrt(a), sqrt(1 - a))
+    
+    return R * c
+
+
+def parse_gpx_with_elevation(gpx_path: str):
+    """Parse a GPX file and extract track points with elevation and timestamps.
+    
+    Returns:
+        tuple: (list of (lat, lon, ele, timestamp) tuples, min_lat, max_lat, min_lon, max_lon) 
+        or (None, None, None, None, None) on error
+    """
+    try:
+        import xml.etree.ElementTree as ET
+        from datetime import datetime
+        
+        tree = ET.parse(gpx_path)
+        root = tree.getroot()
+        
+        # Namespace handling for GPX
+        ns = {
+            'gpx': 'http://www.topografix.com/GPX/1/1',
+            'gpxtpx': 'http://www.garmin.com/xmlschemas/TrackPointExtension/v1',
+        }
+        
+        points = []
+        min_lat = float('inf')
+        max_lat = float('-inf')
+        min_lon = float('inf')
+        max_lon = float('-inf')
+        
+        # Find all track points
+        for trkpt in root.findall('.//gpx:trkpt', ns):
+            lat = float(trkpt.get('lat'))
+            lon = float(trkpt.get('lon'))
+            
+            # Get elevation
+            ele_elem = trkpt.find('gpx:ele', ns)
+            ele = float(ele_elem.text) if ele_elem is not None else 0.0
+            
+            # Get timestamp
+            time_elem = trkpt.find('gpx:time', ns)
+            timestamp = time_elem.text if time_elem is not None else None
+            
+            points.append((lat, lon, ele, timestamp))
+            
+            min_lat = min(min_lat, lat)
+            max_lat = max(max_lat, lat)
+            min_lon = min(min_lon, lon)
+            max_lon = max(max_lon, lon)
+        
+        if not points:
+            return None, None, None, None, None
+        
+        return points, min_lat, max_lat, min_lon, max_lon
+        
+    except Exception as e:
+        st.error(f"Failed to parse GPX file: {e}")
+        return None, None, None, None, None
+
+
+def create_elevation_profile(points_with_elevation: list, title: str = "Elevation Profile") -> plt.Figure:
+    """Create an elevation profile chart from GPX track points.
+    
+    Args:
+        points_with_elevation: List of (lat, lon, ele, timestamp) tuples
+        title: Chart title
+        
+    Returns:
+        matplotlib Figure object
+    """
+    import matplotlib.pyplot as plt
+    from matplotlib.ticker import FuncFormatter
+    
+    if not points_with_elevation or len(points_with_elevation) < 2:
+        return None
+    
+    # Calculate cumulative distance
+    distances = [0.0]
+    elevations = [points_with_elevation[0][2]]
+    
+    for i in range(1, len(points_with_elevation)):
+        lat1, lon1, ele1, _ = points_with_elevation[i-1]
+        lat2, lon2, ele2, _ = points_with_elevation[i]
+        
+        # Distance between previous and current point
+        dist = haversine(lat1, lon1, lat2, lon2)
+        distances.append(distances[-1] + dist)
+        elevations.append(ele2)
+    
+    # Convert meters to kilometers
+    distances_km = [d / 1000 for d in distances]
+    
+    # Create figure
+    fig, ax = plt.subplots(figsize=(10, 4))
+    
+    # Plot elevation
+    ax.plot(distances_km, elevations, color='blue', linewidth=2)
+    
+    # Fill area under the curve
+    ax.fill_between(distances_km, elevations, alpha=0.3, color='blue')
+    
+    # Formatting
+    ax.set_title(title, fontsize=14, fontweight='bold')
+    ax.set_xlabel('Distance (km)', fontsize=12)
+    ax.set_ylabel('Elevation (m)', fontsize=12)
+    ax.grid(True, alpha=0.3)
+    
+    # Format x-axis to show km with 1 decimal
+    ax.xaxis.set_major_formatter(FuncFormatter(lambda x, _: f'{x:.1f}'))
+    
+    # Format y-axis to show meters as integers
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda x, _: f'{int(x)}'))
+    
+    # Calculate and display stats
+    if len(elevations) > 0:
+        total_distance = distances_km[-1]
+        min_elev = min(elevations)
+        max_elev = max(elevations)
+        elevation_gain = max(0, max_elev - min_elev)
+        
+        stats_text = f"Distance: {total_distance:.2f} km\nElevation: {min_elev:.0f} - {max_elev:.0f} m\nGain: +{elevation_gain:.0f} m"
+        ax.text(0.98, 0.98, stats_text, transform=ax.transAxes,
+                ha='right', va='top', bbox=dict(facecolor='white', alpha=0.8))
+    
+    plt.tight_layout()
+    return fig
+
+
+def display_elevation_profile_for_activity(activity_id: int, activity_title: str):
+    """Display elevation profile for an activity if GPX data exists.
+    
+    Args:
+        activity_id: The Garmin activity ID
+        activity_title: The activity title for display
+    """
+    if has_gpx_data(activity_id):
+        metadata = get_gpx_metadata_for_activity(activity_id)
+        if metadata is not None:
+            gpx_path = metadata["file_path"]
+            points, min_lat, max_lat, min_lon, max_lon = parse_gpx_with_elevation(gpx_path)
+            
+            if points and len(points) >= 2:
+                fig = create_elevation_profile(points, title=f"Elevation: {activity_title}")
+                if fig:
+                    st.pyplot(fig)
+                    return
+            else:
+                st.warning("GPX file exists but contains insufficient data for elevation profile.")
+        else:
+            st.warning("GPX metadata exists but cannot be loaded.")
+    else:
+        st.info("No GPX data available for elevation profile.")
+
+
+def download_and_store_gpx(activity_id: int) -> bool:
+    """Download GPX for an activity and store it with metadata.
+    
+    Args:
+        activity_id: The Garmin activity ID
+        
+    Returns:
+        True if successful, False otherwise
+    """
+    ensure_gpx_dir()
+    
+    # Define file path
+    gpx_path = get_gpx_file_path(activity_id)
+    
+    # Download GPX
+    with st.spinner(f"Downloading GPX for activity {activity_id}..."):
+        success = download_gpx_for_activity(activity_id, gpx_path)
+    
+    if not success:
+        st.error(f"Failed to download GPX for activity {activity_id}. "
+                 f"Make sure GARMIN_EMAIL and GARMIN_PASSWORD are set in your environment.")
+        return False
+    
+    # Parse GPX to get bounds
+    points, min_lat, max_lat, min_lon, max_lon = parse_gpx_file(gpx_path)
+    
+    if points is None:
+        st.error(f"Failed to parse GPX file for activity {activity_id}")
+        return False
+    
+    # Store metadata
+    file_size = os.path.getsize(gpx_path)
+    num_points = len(points)
+    
+    add_gpx_metadata(
+        activity_id=activity_id,
+        file_path=gpx_path,
+        min_lat=min_lat,
+        max_lat=max_lat,
+        min_lon=min_lon,
+        max_lon=max_lon,
+        num_points=num_points,
+        file_size=file_size
+    )
+    
+    return True
+
+
+def display_map_for_activity(activity_id: int, activity_title: str):
+    """Display map and elevation profile for an activity if GPX data exists, otherwise show download button.
+    
+    Args:
+        activity_id: The Garmin activity ID
+        activity_title: The activity title for display
+    """
+    if has_gpx_data(activity_id):
+        # GPX data exists, display map and elevation profile
+        metadata = get_gpx_metadata_for_activity(activity_id)
+        if metadata is not None:
+            gpx_path = metadata["file_path"]
+            
+            # Display map
+            points, min_lat, max_lat, min_lon, max_lon = parse_gpx_file(gpx_path)
+            
+            if points:
+                m = create_folium_map(
+                    points, min_lat, max_lat, min_lon, max_lon,
+                    title=activity_title
+                )
+                st_folium(m, width="stretch", height=400)
+                
+                # Display elevation profile
+                st.markdown("---")
+                st.subheader("📈 Elevation Profile")
+                display_elevation_profile_for_activity(activity_id, activity_title)
+            else:
+                st.warning("GPX file exists but contains no track points.")
+        else:
+            st.warning("GPX metadata exists but cannot be loaded.")
+    else:
+        # GPX data doesn't exist, show download button
+        st.info("No map data available for this activity.")
+        if st.button(f"📥 Load Map Data for {activity_title}"):
+            if download_and_store_gpx(activity_id):
+                st.success("✅ Map data loaded! Refresh the page to see the map.")
+                st.rerun()
+            else:
+                st.error("Failed to load map data.")
 
 
 def main():
@@ -245,6 +611,12 @@ def main():
                     )
                     
                     st.caption(f"Total splits: {len(activity_splits)}")
+                    
+                    # --- Map Section ---
+                    st.markdown("---")
+                    st.subheader("🗺️ Map")
+                    display_map_for_activity(activity_id, selected_title)
+                
             else:
                 st.warning("No activity_id found for this activity.")
 
