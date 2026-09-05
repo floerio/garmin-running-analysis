@@ -79,6 +79,7 @@ garmin-running-analysis/
 │   ├── docker-compose.yml
 │   ├── .dockerignore
 │   └── deploy.sh                 # One-command deploy: build → push GHCR → pull & restart on VPS
+├── get_garmin_tokens.py         # Get and deploy Garmin OAuth tokens to VPS
 ├── documentation/
 │   ├── DEPLOYMENT.md             # Deployment guide
 │   ├── PROJECT.md                # This file
@@ -391,8 +392,10 @@ All LLM prompts are externalized into Markdown files for runtime editing.
 | **Question as suptitle** | User question injected as bold chart title so context is always visible |
 | **Material icons** | All UI icons use Streamlit's `:material/icon_name:` syntax (Google Material Symbols) throughout `app.py`, `pages/config.py`, `pages/sql_browser.py`, `pages/log.py` — no emoji icons in the UI |
 | **Password gate** | Optional `APP_PASSWORD` env var enables a login screen; skipped when unset (local dev) |
-| **File logging** | Warnings and errors written to `app.log` with timestamps |
+| **File logging** | Warnings and errors written to `logs/app.log` with timestamps; persisted via Docker volume mount |
 | **`data.csv` baked into image** | No volume mount needed; deploy script handles updates via a new image build |
+| **Token persistence** | Garmin OAuth tokens persisted in `garmin_tokens/` via Docker volume mount; survives container restarts |
+| **Log persistence** | Application logs persisted to `logs/app.log` via Docker volume mount; accessible from host filesystem |
 | **Garmin Connect Integration** | `src/garmin_client.py` handles authentication, pagination, split data fetching, and European decimal format conversion |
 | **Progress Display** | Text-only status updates with clear phase separation (X/Y format) and reset counters between operations |
 | **Split Data Organization** | All data files stored in `data_files/` subfolder; splits in separate files linked by `activity_id` |

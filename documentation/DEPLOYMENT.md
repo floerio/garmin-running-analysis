@@ -42,9 +42,11 @@ The app directory `~/apps/garmin-running-analysis/` contains only:
 | File | Purpose |
 |---|---|
 | `deployment_docker/docker-compose.yml` | Defines the `app` service, Traefik routing labels, and the external `proxy` network |
-| `.env` (**not in git**) | Production secrets: `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL`, `APP_PASSWORD`, `DOMAIN` |
+| `.env` (**not in git**) | Production secrets: `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL`, `APP_PASSWORD`, `DOMAIN`, `GARMIN_EMAIL`, `GARMIN_PASSWORD` |
 | `.env_example` | Documents required variables without real values |
 | `data_files/` | Persisted Garmin activity and split data (survives container rebuilds) |
+| `garmin_tokens/` | Persisted Garmin OAuth tokens (survives container rebuilds) |
+| `logs/app.log` | Application log file (persisted outside container) |
 | `DEPLOYMENT.md` | This file |
 
 The image is built locally and pushed to the GitLab registry via `deployment_docker/deploy.sh`. The server only
@@ -111,6 +113,40 @@ scp -r data_files/ ht2:~/apps/garmin-running-analysis/
 ./deployment_docker/deploy.sh   # rebuilds and redeploys with the new data
 ```
 
+### Garmin Token Persistence
+
+Garmin OAuth tokens are persisted in `~/apps/garmin-running-analysis/garmin_tokens/` on the VPS and mounted to
+`/root/.garminconnect/` in the container. This allows the app to maintain authentication across container restarts.
+
+**To get fresh tokens:**
+```bash
+cd /Users/oliver/Projects/garmin-running-analysis
+.venv/bin/python get_garmin_tokens.py --copy-to-vps ht2
+```
+
+This script:
+1. Authenticates with Garmin Connect using `GARMIN_EMAIL` and `GARMIN_PASSWORD` from `.env`
+2. Saves tokens to `./garmin_tokens/`
+3. Copies them to the VPS
+4. Restarts the container
+
+### Viewing Application Logs
+
+Application logs are persisted to `~/apps/garmin-running-analysis/logs/app.log` on the VPS via a volume mount.
+
+```bash
+# View logs
+ssh ht2 "cat ~/apps/garmin-running-analysis/logs/app.log"
+
+# Tail live logs
+ssh ht2 "tail -f ~/apps/garmin-running-analysis/logs/app.log"
+
+# Clear logs
+ssh ht2 "echo '' > ~/apps/garmin-running-analysis/logs/app.log"
+```
+
+You can also view logs through the Streamlit **Log Viewer** page.
+
 ### Certificate renewal
 
 Handled automatically by Traefik — no action needed.
@@ -122,3 +158,6 @@ Handled automatically by Traefik — no action needed.
 - No automated CI/CD — deployment is manual via `deployment_docker/deploy.sh`.
 - No per-user rate limiting on OpenAI calls — the password gate prevents unauthenticated access,
   but a single authenticated user could still run up API costs with many questions.
+- **Garmin API rate limits**: Since March 2026, Garmin's SSO login endpoints are blocked at the Cloudflare level.
+  Token persistence allows the app to continue working with existing tokens (valid for ~1 year).
+  To get new tokens, use `get_garmin_tokens.py` from a residential IP (not cloud/VPS).

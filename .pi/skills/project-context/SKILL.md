@@ -25,7 +25,7 @@ A personal AI-powered data assistant for Garmin running data, built by Oliver Fl
 | LLM | OpenAI-compatible API (default: Mistral via `https://api.mistral.ai/v1`) |
 | Charts | matplotlib (`exec()`-based, headless `Agg` backend) |
 | Data | Garmin Connect CSV export → auto-converted to Parquet; **Split data in separate files** |
-| Deployment | Docker → GHCR → Hetzner VPS via Traefik reverse proxy |
+| Deployment | Docker → GitLab Container Registry → Hetzner VPS via Traefik reverse proxy |
 
 ---
 
@@ -48,7 +48,7 @@ ofl-running-analysis/
 │   ├── business_glossary_manager.py# business_glossary/default.md load/save/revert
 │   ├── ui_utils.py           # Shared UI helpers: password gate, prompt history, PDF export
 │   ├── query_assistant.py    # CLI entry point
-│   └── garmin_client.py      # **Garmin Connect API integration (sync activities + splits)**
+│   └── garmin_client.py      # **Garmin Connect API integration (sync activities + splits, numeric value conversion)**
 ├── prompts/                  # LLM prompt files (Markdown, {placeholder} syntax)
 │   ├── sql_guidelines.md     # Shared DuckDB SQL rules block
 │   ├── generate_sql.md       # SQL generation
@@ -81,8 +81,9 @@ ofl-running-analysis/
 │   └── feature_list/         # Feature backlog with per-feature implementation files
 ├── deployment_docker/
 │   ├── Dockerfile
-│   ├── docker-compose.yml
-│   └── deploy.sh                 # One-command deploy: build → push GHCR → pull & restart on VPS
+│   ├── docker-compose.yml       # Volume mounts for garmin_tokens/ and logs/
+│   └── deploy.sh                 # One-command deploy: build → push GitLab Registry → pull & restart on VPS
+├── get_garmin_tokens.py         # Get Garmin OAuth tokens and deploy to VPS with --copy-to-vps flag
 ├── requirements.txt          # openai, duckdb, pandas, python-dotenv, matplotlib, streamlit, reportlab
 └── .pi/skills/               # AI coding agent skills
 ```
@@ -208,25 +209,39 @@ BATCH_SIZE = 100          # Activities per API call
 
 | Item | Value |
 |---|---|
-| Server | Hetzner VPS, SSH alias `ht2-cmd` (`46.224.167.17`), user `peter` |
+| Server | Hetzner VPS, SSH alias `ht2` (`46.224.167.17`), user `peter` |
 | App dir on server | `~/apps/ofl-running-analysis` |
 | Container image | see `deployment_docker/docker-compose.yml` and `deployment_docker/deploy.sh` for current image name |
 | Reverse proxy | Traefik at `~/traefik/` on `ht2-cmd`, external `proxy` Docker network |
 | TLS | Let's Encrypt via Traefik HTTP-01 challenge |
 | Docker Compose | v2 plugin (`docker compose`, no hyphen) |
+| Token Storage | `~/apps/ofl-running-analysis/garmin_tokens/` on VPS, mounted to `/root/.garminconnect/` in container |
+| Log Storage | `~/apps/ofl-running-analysis/logs/app.log` on VPS, mounted to `/app/logs/app.log` in container |
 
 **Deploy command (from local Mac):**
 ```bash
-./deployment_docker/deploy.sh   # build (linux/amd64) → push GHCR → SSH pull & restart
+./deployment_docker/deploy.sh   # build (linux/amd64) → push GitLab Registry → SSH pull & restart
+```
+
+**Token refresh command (when Garmin auth fails):**
+```bash
+cd /Users/oliver/Projects/garmin-running-analysis
+.venv/bin/python get_garmin_tokens.py --copy-to-vps ht2
 ```
 
 **Day-to-day server ops:**
 ```bash
-ssh ht2-cmd
+ssh ht2
 cd ~/apps/ofl-running-analysis
 docker compose logs -f
 docker compose restart
 docker compose ps
+```
+
+**View application logs:**
+```bash
+cat ~/apps/ofl-running-analysis/logs/app.log
+tail -f ~/apps/ofl-running-analysis/logs/app.log
 ```
 
 **`data.csv` is baked into the Docker image** — updating it requires a new `./deployment_docker/deploy.sh`.

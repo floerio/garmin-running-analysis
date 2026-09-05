@@ -157,6 +157,8 @@ Locations: Hamburg, Gremersdorf, Kungälv.
 | `OPENAI_MODEL` | Default model (e.g. `mistral-medium-latest`) |
 | `APP_PASSWORD` | Optional — enables password gate in the web UI |
 | `MODEL_SELECTION_POSSIBLE` | Set to `true` to show model selector on the Config page |
+| `GARMIN_EMAIL` | Required for Garmin Connect sync |
+| `GARMIN_PASSWORD` | Required for Garmin Connect sync |
 
 Any OpenAI-compatible provider works.
 
@@ -175,10 +177,29 @@ All UI icons use Streamlit's `:material/icon_name:` syntax (Google Material Symb
 
 ## Deployment
 
-The app is containerized and deployed to a Hetzner VPS via GHCR and Traefik.
+The app is containerized and deployed to a Hetzner VPS via GitLab Container Registry and Traefik.
 
 ```bash
-./deployment_docker/deploy.sh   # build (linux/amd64) → push GHCR → pull & restart on VPS
+./deployment_docker/deploy.sh   # build (linux/amd64) → push GitLab Registry → pull & restart on VPS
+```
+
+### Token Persistence
+
+Garmin OAuth tokens are persisted across container restarts via a Docker volume mount.
+The tokens are stored in `~/apps/garmin-running-analysis/garmin_tokens/` on the VPS.
+
+**To get fresh tokens (when authentication fails):**
+```bash
+.venv/bin/python get_garmin_tokens.py --copy-to-vps ht2
+```
+
+### Log Persistence
+
+Application logs are persisted to `~/apps/garmin-running-analysis/logs/app.log` on the VPS
+via a Docker volume mount. View logs with:
+```bash
+cat ~/apps/garmin-running-analysis/logs/app.log
+tail -f ~/apps/garmin-running-analysis/logs/app.log
 ```
 
 See [documentation/DEPLOYMENT.md](documentation/DEPLOYMENT.md) for the full setup guide.
@@ -231,8 +252,9 @@ garmin-running-analysis/
 ├── requirements.txt
 ├── deployment_docker/
 │   ├── Dockerfile
-│   ├── docker-compose.yml
+│   ├── docker-compose.yml       # Volume mounts for garmin_tokens/ and logs/
 │   └── deploy.sh
+├── get_garmin_tokens.py         # Get Garmin OAuth tokens and deploy to VPS
 └── documentation/
     ├── PROJECT.md                # Detailed project documentation
     ├── DEPLOYMENT.md             # Deployment guide
