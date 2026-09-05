@@ -336,6 +336,29 @@ class GarminPythonClient:
         # Default fallback
         return 'Unknown'
     
+    def _fix_numeric_value(self, value) -> float:
+        """Fix numeric values that might have comma decimal separators."""
+        if value is None:
+            return 0.0
+        value_str = str(value)
+        if ',' in value_str and '.' not in value_str:
+            value_str = value_str.replace(',', '.')
+        try:
+            return float(value_str)
+        except (ValueError, TypeError):
+            return 0.0
+    
+    def _fix_integer_value(self, value) -> int:
+        """Fix integer values that might be strings or have formatting issues."""
+        if value is None:
+            return 0
+        value_str = str(value)
+        value_str = value_str.replace(',', '')
+        try:
+            return int(float(value_str))
+        except (ValueError, TypeError):
+            return 0
+    
     def get_splits_for_activity(self, activity_id: str) -> List[Dict[str, Any]]:
         """Fetch split data for a specific activity from Garmin Connect.
         
@@ -381,21 +404,20 @@ class GarminPythonClient:
                 if isinstance(split, dict):
                     formatted_split = {
                         "split_number": i + 1,
-                        "split_distance_m": split.get('distance', 0.0),  # In meters
-                        "split_time_s": split.get('duration', 0.0),     # In seconds
-                        "avg_hr": split.get('averageHR', 0),
-                        "max_hr": split.get('maxHR', 0),
-                        "start_time": split.get('startTimeGMT', ''),  # Using GMT as fallback
-                        "end_time": "",  # Will calculate from start_time + duration
-                        # Additional split-level metrics if available
-                        "avg_pace": split.get('averageSpeed', 0.0),   # Speed in m/s, can convert to pace
-                        "avg_cadence": split.get('averageRunCadence', 0),
-                        "max_cadence": split.get('maxRunCadence', 0),
-                        "avg_stride_length": split.get('strideLength', 0.0),  # Note: different key name
-                        "elevation_gain_m": split.get('elevationGain', 0.0),
-                        "elevation_loss_m": split.get('elevationLoss', 0.0),
-                        "calories": split.get('calories', 0),
-                        "steps": split.get('steps', 0),
+                        "split_distance_m": self._fix_numeric_value(split.get('distance', 0.0)),
+                        "split_time_s": self._fix_numeric_value(split.get('duration', 0.0)),
+                        "avg_hr": self._fix_integer_value(split.get('averageHR', 0)),
+                        "max_hr": self._fix_integer_value(split.get('maxHR', 0)),
+                        "start_time": split.get('startTimeGMT', ''),
+                        "end_time": "",
+                        "avg_pace": self._fix_numeric_value(split.get('averageSpeed', 0.0)),
+                        "avg_cadence": self._fix_integer_value(split.get('averageRunCadence', 0)),
+                        "max_cadence": self._fix_integer_value(split.get('maxRunCadence', 0)),
+                        "avg_stride_length": self._fix_numeric_value(split.get('strideLength', 0.0)),
+                        "elevation_gain_m": self._fix_numeric_value(split.get('elevationGain', 0.0)),
+                        "elevation_loss_m": self._fix_numeric_value(split.get('elevationLoss', 0.0)),
+                        "calories": self._fix_integer_value(split.get('calories', 0)),
+                        "steps": self._fix_integer_value(split.get('steps', 0)),
                         "lap_index": split.get('lapIndex', i),
                         "intensity_type": split.get('intensityType', ''),
                         "message_index": split.get('messageIndex', i)
@@ -548,11 +570,9 @@ class ActivitySync:
             os.makedirs(self.data_dir, exist_ok=True)
             
             if os.path.exists(self.csv_file):
-                # Read CSV with European decimal format handling
-                try:
-                    df = pd.read_csv(self.csv_file, decimal=',')
-                except Exception:
-                    df = pd.read_csv(self.csv_file)
+                # Read CSV - use default decimal separator (dot)
+                # The CSV is saved with dot separator, so read with default
+                df = pd.read_csv(self.csv_file)
                 
                 # Create hash using the same logic as for new activities
                 # Since we don't have activityId in CSV, we'll use Date+Title+Activity Type

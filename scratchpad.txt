@@ -17,4 +17,15 @@
  streamlit run app.py       
 
 
- echo YOUR_GITHUB_PAT | docker login ghcr.io -u floerio --password-stdin  
+Github docker repo authentication
+echo YOUR_GITHUB_PAT | docker login ghcr.io -u floerio --password-stdin 
+
+ 
+ glpat-gNje053LwmAZDVwNjeJGbG86MQp1OjV6CA.01.0y1s1qttw 
+
+Gitlab docker repo authentication
+ echo "<your-personal-access-token>" | docker login registry.iteragit.iteratec.de -u ofl --password-stdin 
+
+
+echo "glpat-gNje053LwmAZDVwNjeJGbG86MQp1OjV6CA.01.0y1s1qttw" | docker login registry.iteragit.iteratec.de -u ofl --password-stdin 
+

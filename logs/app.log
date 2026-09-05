@@ -1,0 +1,2 @@
+2026-09-05 12:20:46 [WARNING] mobile+cffi returned 429: GarminConnectTooManyRequestsError: Mobile login returned 429 — IP rate limited by Garmin
+2026-09-05 12:20:46 [WARNING] mobile+requests returned 429: GarminConnectTooManyRequestsError: Mobile login returned 429 — IP rate limited by Garmin

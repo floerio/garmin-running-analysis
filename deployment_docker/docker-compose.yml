@@ -5,6 +5,9 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    volumes:
+      - ./garmin_tokens:/root/.garminconnect
+      - ./logs:/app/logs
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=proxy"

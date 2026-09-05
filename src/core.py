@@ -23,8 +23,12 @@ load_dotenv()
 from . import prompt_manager
 
 # ── Logging setup ─────────────────────────────────────────────────────────────
+# Ensure logs directory exists
+import os
+os.makedirs("logs", exist_ok=True)
+
 logging.basicConfig(
-    filename="app.log",
+    filename="logs/app.log",
     level=logging.WARNING,
     format="%(asctime)s [%(levelname)s] %(message)s",
     datefmt="%Y-%m-%d %H:%M:%S",

@@ -9,7 +9,8 @@ VPS="ht2"
 APP_DIR="~/apps/garmin-running-analysis"
 
 echo "[1/3] Building image..."
-docker build --platform linux/amd64 -t "$IMAGE" .
+cd "$(dirname "$0")"
+docker build --platform linux/amd64 -t "$IMAGE" -f Dockerfile ..
 
 echo "[2/3] Pushing to GitLab Container Registry..."
 docker push "$IMAGE"

@@ -6,7 +6,7 @@ import os
 from typing import Optional
 import streamlit as st
 
-LOG_FILE = "app.log"
+LOG_FILE = "logs/app.log"
 
 st.title(":material/article: App Log")
 st.caption("Live view of `app.log`. Most recent entries at the top.")
