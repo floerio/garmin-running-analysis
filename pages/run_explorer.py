@@ -240,6 +240,7 @@ def main():
                         activity_splits,
                         use_container_width=True,
                         height=300,
+                        hide_index=True,
                         key="splits_table"
                     )
                     

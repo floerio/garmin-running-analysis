@@ -52,6 +52,16 @@ The app directory `~/apps/garmin-running-analysis/` contains only:
 The image is built locally and pushed to the GitLab registry via `deployment_docker/deploy.sh`. The server only
 needs `deployment_docker/docker-compose.yml` and `.env` — no source code lives on the server.
 
+### Run Explorer Feature
+
+The **Run Explorer** page (accessible from the sidebar) allows users to:
+- Browse all activities in a paginated table (15 per page, sorted by date descending)
+- Click any row to view its split data below
+- Navigate through pages using the pagination controls
+- View all activity and split columns with proper formatting (Distance in km, Time in HH:MM:SS, Pace in MM:SS)
+
+This feature **does not require LLM** — it reads directly from the parquet files using DuckDB.
+
 ---
 
 ## Security
