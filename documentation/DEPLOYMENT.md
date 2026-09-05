@@ -44,13 +44,15 @@ The app directory `~/apps/garmin-running-analysis/` contains only:
 | `deployment_docker/docker-compose.yml` | Defines the `app` service, Traefik routing labels, and the external `proxy` network |
 | `.env` (**not in git**) | Production secrets: `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL`, `APP_PASSWORD`, `DOMAIN`, `GARMIN_EMAIL`, `GARMIN_PASSWORD` |
 | `.env_example` | Documents required variables without real values |
-| `data_files/` | Persisted Garmin activity and split data (survives container rebuilds) |
+| `data_files/` | Persisted Garmin activity, split, track, and GPX metadata data (survives container rebuilds; NOT in Docker image) |
+| `gpx_files/` | Persisted GPX files for map display (survives container rebuilds; NOT in Docker image) |
 | `garmin_tokens/` | Persisted Garmin OAuth tokens (survives container rebuilds) |
 | `logs/app.log` | Application log file (persisted outside container) |
 | `DEPLOYMENT.md` | This file |
 
 The image is built locally and pushed to the GitLab registry via `deployment_docker/deploy.sh`. The server only
-needs `deployment_docker/docker-compose.yml` and `.env` — no source code lives on the server.
+needs `deployment_docker/docker-compose.yml` and `.env` — no source code or data files live on the server.
+The Docker image creates empty `data_files/` and `gpx_files/` directories; all data comes from volume mounts on the VPS.
 
 ### Data Persistence During Deployment
 
