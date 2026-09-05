@@ -17,10 +17,8 @@ COPY prompts/ ./prompts/
 COPY queries/ ./queries/
 COPY data_dictionary/ ./data_dictionary/
 COPY business_glossary/ ./business_glossary/
-COPY data_files/ ./data_files/
-
-# Create directories for GPX files and ensure they exist
-RUN mkdir -p gpx_files
+# Create directories for data and GPX files
+RUN mkdir -p data_files gpx_files
 
 EXPOSE 8501
 
