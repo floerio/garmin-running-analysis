@@ -52,6 +52,23 @@ The app directory `~/apps/garmin-running-analysis/` contains only:
 The image is built locally and pushed to the GitLab registry via `deployment_docker/deploy.sh`. The server only
 needs `deployment_docker/docker-compose.yml` and `.env` — no source code lives on the server.
 
+### Data Persistence During Deployment
+
+When you deploy a new image, **some data persists** while **other data is replaced**:
+
+| Data Type | Location on VPS | Container Path | Persists Across Deployments? | Notes |
+|-----------|-----------------|----------------|-----------------------------|-------|
+| **Garmin tokens** | `~/apps/garmin-running-analysis/garmin_tokens/` | `/root/.garminconnect` | ✅ **Yes** | OAuth tokens for Garmin Connect API |
+| **Application logs** | `~/apps/garmin-running-analysis/logs/` | `/app/logs` | ✅ **Yes** | `app.log` with all application logs |
+| **GPX files** | `~/apps/garmin-running-analysis/gpx_files/` | `/app/gpx_files` | ✅ **Yes** | Downloaded GPX files for map display |
+| **Activity data** | `~/apps/garmin-running-analysis/data_files/` | `/app/data_files` | ✅ **Yes** | `data.parquet`, `splits.parquet`, `gpx_metadata.parquet` |
+| **Track data** | `~/apps/garmin-running-analysis/data_files/` | `/app/data_files` | ✅ **Yes** | `tracks.parquet`, `track_assignments.parquet` |
+| **Environment file** | `~/apps/garmin-running-analysis/.env` | Loaded into container env | ✅ **Yes** | Configuration file (changes require container restart) |
+| **Application code** | N/A | In container | ❌ **No** | Updated from Docker image |
+| **Dependencies** | N/A | In container | ❌ **No** | Updated from Docker image |
+
+**Summary:** All your personal data (activities, tracks, GPX files, tokens, logs) **survives** deployments. Only the application code and dependencies are updated from the new image.
+
 ### Run Explorer Feature
 
 The **Run Explorer** page (accessible from the sidebar) allows users to:
