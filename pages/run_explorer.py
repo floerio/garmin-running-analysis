@@ -285,6 +285,10 @@ def format_duration(value) -> str:
     if pd.isna(value):
         return "0:00:00"
     
+    # If it's a datetime/timestamp object, convert to string representation
+    if hasattr(value, 'strftime') or isinstance(value, (pd.Timestamp, pd.Timedelta)):
+        return str(value)
+    
     # If it's already a string in HH:MM:SS format, return as-is
     if isinstance(value, str):
         # Check if it looks like a duration string
@@ -296,7 +300,10 @@ def format_duration(value) -> str:
         except ValueError:
             return str(value)
     else:
-        seconds = float(value)
+        try:
+            seconds = float(value)
+        except (ValueError, TypeError):
+            return str(value)
     
     if seconds == 0:
         return "0:00:00"
@@ -775,8 +782,8 @@ def main():
     if "split_distance_m" in display_cols:
         formatted_activities["split_distance_m"] = formatted_activities["split_distance_m"].apply(format_distance)
     
-    # Duration columns
-    duration_cols = [col for col in display_cols if "Time" in col or "Duration" in col or "time" in col.lower()]
+    # Duration columns - exclude start_time and end_time as they are timestamps, not durations
+    duration_cols = [col for col in display_cols if ("Time" in col or "Duration" in col or "time" in col.lower()) and col not in ["start_time", "end_time", "Date"]]
     for col in duration_cols:
         if col in formatted_activities.columns:
             formatted_activities[col] = formatted_activities[col].apply(format_duration)
@@ -878,7 +885,8 @@ def main():
                     if "split_distance_m" in split_display_cols:
                         activity_splits["split_distance_m"] = activity_splits["split_distance_m"].apply(format_distance)
                     
-                    duration_cols = [col for col in split_display_cols if "time" in col.lower() or "duration" in col.lower()]
+                    # Duration columns - exclude start_time and end_time as they are timestamps, not durations
+                    duration_cols = [col for col in split_display_cols if ("time" in col.lower() or "duration" in col.lower()) and col not in ["start_time", "end_time"]]
                     for col in duration_cols:
                         if col in activity_splits.columns:
                             activity_splits[col] = activity_splits[col].apply(format_duration)
