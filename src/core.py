@@ -8,6 +8,7 @@ import re
 import io
 import zipfile
 import logging
+import shutil
 from typing import Optional
 import duckdb
 import pandas as pd
@@ -876,19 +877,90 @@ def get_gpx_file_path(activity_id: int) -> str:
 
 
 def ensure_gpx_dir():
-    """Ensure the GPX directory exists."""
+    """Ensure the GPX directory exists and migrate from old location if needed."""
     os.makedirs(GPX_DIR, exist_ok=True)
+    
+    # Migrate from old location (gpx_files/) to new location (data_files/gpx_files/)
+    old_gpx_dir = "gpx_files"
+    if os.path.exists(old_gpx_dir) and os.path.isdir(old_gpx_dir):
+        # Check if there are any GPX files in the old directory
+        old_gpx_files = [f for f in os.listdir(old_gpx_dir) if f.endswith('.gpx')]
+        if old_gpx_files:
+            logger.info(f"Found {len(old_gpx_files)} GPX files in old location {old_gpx_dir}, migrating to {GPX_DIR}")
+            
+            # Ensure new directory exists
+            os.makedirs(GPX_DIR, exist_ok=True)
+            
+            # Move each GPX file
+            for gpx_file in old_gpx_files:
+                old_path = os.path.join(old_gpx_dir, gpx_file)
+                new_path = os.path.join(GPX_DIR, gpx_file)
+                
+                if not os.path.exists(new_path):  # Don't overwrite existing files
+                    shutil.move(old_path, new_path)
+                    logger.info(f"Migrated {gpx_file} from {old_path} to {new_path}")
+            
+            # Update gpx_metadata.parquet if it exists and has old paths
+            if os.path.exists(GPX_METADATA_FILE):
+                try:
+                    metadata_df = pd.read_parquet(GPX_METADATA_FILE)
+                    if not metadata_df.empty and 'file_path' in metadata_df.columns:
+                        # Update file paths from old to new location
+                        old_prefix = old_gpx_dir + "/"
+                        new_prefix = GPX_DIR + "/"
+                        
+                        metadata_df['file_path'] = metadata_df['file_path'].str.replace(
+                            old_prefix, new_prefix, regex=False
+                        )
+                        
+                        # Save updated metadata
+                        metadata_df.to_parquet(GPX_METADATA_FILE, index=False)
+                        logger.info(f"Updated {len(metadata_df)} GPX metadata entries with new paths")
+                except Exception as e:
+                    logger.error(f"Failed to update GPX metadata paths: {e}")
+            
+            # Remove old directory if it's now empty
+            if not os.listdir(old_gpx_dir):
+                os.rmdir(old_gpx_dir)
+                logger.info(f"Removed empty old directory {old_gpx_dir}")
 
 
 def load_gpx_metadata() -> pd.DataFrame:
     """Load GPX metadata from parquet file. Returns empty DataFrame if file doesn't exist."""
     ensure_gpx_dir()
+    
+    # Check if metadata exists in new location
     if os.path.exists(GPX_METADATA_FILE):
         return pd.read_parquet(GPX_METADATA_FILE)
-    else:
-        return pd.DataFrame(columns=["activity_id", "file_path", "min_lat", "max_lat", 
-                                       "min_lon", "max_lon", "num_points", "file_size", 
-                                       "downloaded_at"])
+    
+    # Check if metadata exists in old location (root level)
+    old_metadata_file = "gpx_metadata.parquet"
+    if os.path.exists(old_metadata_file):
+        logger.info(f"Found GPX metadata in old location {old_metadata_file}, migrating to {GPX_METADATA_FILE}")
+        try:
+            metadata_df = pd.read_parquet(old_metadata_file)
+            # Update file paths if they reference old location
+            old_gpx_dir = "gpx_files"
+            old_prefix = old_gpx_dir + "/"
+            new_prefix = GPX_DIR + "/"
+            
+            if not metadata_df.empty and 'file_path' in metadata_df.columns:
+                metadata_df['file_path'] = metadata_df['file_path'].str.replace(
+                    old_prefix, new_prefix, regex=False
+                )
+            
+            # Save to new location
+            metadata_df.to_parquet(GPX_METADATA_FILE, index=False)
+            # Remove old file
+            os.remove(old_metadata_file)
+            logger.info(f"Migrated GPX metadata from {old_metadata_file} to {GPX_METADATA_FILE}")
+            return metadata_df
+        except Exception as e:
+            logger.error(f"Failed to migrate GPX metadata: {e}")
+    
+    return pd.DataFrame(columns=["activity_id", "file_path", "min_lat", "max_lat", 
+                                   "min_lon", "max_lon", "num_points", "file_size", 
+                                   "downloaded_at"])
 
 
 def save_gpx_metadata(metadata_df: pd.DataFrame) -> bool:
