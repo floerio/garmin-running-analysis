@@ -65,7 +65,7 @@ CSV_FILE = f"{DATA_DIR}/data.csv"
 PARQUET_FILE = f"{DATA_DIR}/data.parquet"
 SPLITS_CSV_FILE = f"{DATA_DIR}/splits.csv"
 SPLITS_PARQUET_FILE = f"{DATA_DIR}/splits.parquet"
-GPX_DIR = "gpx_files"
+GPX_DIR = "data_files/gpx_files"
 GPX_METADATA_FILE = f"{DATA_DIR}/gpx_metadata.parquet"
 MODEL = os.getenv("OPENAI_MODEL", "gpt-4o")
 MODEL_SELECTION_POSSIBLE = os.getenv("MODEL_SELECTION_POSSIBLE", "").strip().lower() == "true"

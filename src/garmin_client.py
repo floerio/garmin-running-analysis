@@ -8,7 +8,7 @@ This module implements Garmin Connect integration using Python libraries.
 import os
 import logging
 from typing import List, Dict, Any, Optional
-from datetime import datetime
+from datetime import datetime, timedelta
 import pandas as pd
 import hashlib
 import shutil
@@ -402,14 +402,35 @@ class GarminPythonClient:
                 
                 # Handle case where split is a dict (expected)
                 if isinstance(split, dict):
+                    # Calculate end_time from start_time + duration
+                    start_time_gmt = split.get('startTimeGMT', '')
+                    duration_s = self._fix_numeric_value(split.get('duration', 0.0))
+                    
+                    # Try to use endTimeGMT if available, otherwise calculate
+                    end_time_gmt = split.get('endTimeGMT', '')
+                    if end_time_gmt:
+                        # Use the provided end time
+                        end_time = end_time_gmt
+                    elif start_time_gmt and duration_s > 0:
+                        # Calculate end_time from start_time + duration
+                        try:
+                            # Parse startTimeGMT (milliseconds since epoch)
+                            start_dt = datetime.fromtimestamp(float(start_time_gmt) / 1000)
+                            end_dt = start_dt + timedelta(seconds=duration_s)
+                            end_time = end_dt.strftime("%Y-%m-%dT%H:%M:%S.0")
+                        except (ValueError, TypeError):
+                            end_time = ""
+                    else:
+                        end_time = ""
+                    
                     formatted_split = {
                         "split_number": i + 1,
                         "split_distance_m": self._fix_numeric_value(split.get('distance', 0.0)),
-                        "split_time_s": self._fix_numeric_value(split.get('duration', 0.0)),
+                        "split_time_s": duration_s,
                         "avg_hr": self._fix_integer_value(split.get('averageHR', 0)),
                         "max_hr": self._fix_integer_value(split.get('maxHR', 0)),
-                        "start_time": split.get('startTimeGMT', ''),
-                        "end_time": "",
+                        "start_time": start_time_gmt,
+                        "end_time": end_time,
                         "avg_pace": self._fix_numeric_value(split.get('averageSpeed', 0.0)),
                         "avg_cadence": self._fix_integer_value(split.get('averageRunCadence', 0)),
                         "max_cadence": self._fix_integer_value(split.get('maxRunCadence', 0)),
@@ -505,7 +526,7 @@ class ActivitySync:
         self.csv_file = f"{self.data_dir}/data.csv"
         self.splits_file = f"{self.data_dir}/splits.csv"
         self.backup_file = f"backups/data_backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
-        self.gpx_dir = "gpx_files"
+        self.gpx_dir = "data_files/gpx_files"
         self.gpx_metadata_file = f"{self.data_dir}/gpx_metadata.parquet"
     
     def _create_activity_hash(self, activity: Dict[str, Any]) -> str:

@@ -45,14 +45,14 @@ The app directory `~/apps/garmin-running-analysis/` contains only:
 | `.env` (**not in git**) | Production secrets: `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL`, `APP_PASSWORD`, `DOMAIN`, `GARMIN_EMAIL`, `GARMIN_PASSWORD` |
 | `.env_example` | Documents required variables without real values |
 | `data_files/` | Persisted Garmin activity, split, track, and GPX metadata data (survives container rebuilds; NOT in Docker image) |
-| `gpx_files/` | Persisted GPX files for map display (survives container rebuilds; NOT in Docker image) |
+| `data_files/gpx_files/` | Persisted GPX files for map display (survives container rebuilds; NOT in Docker image) |
 | `garmin_tokens/` | Persisted Garmin OAuth tokens (survives container rebuilds) |
 | `logs/app.log` | Application log file (persisted outside container) |
 | `DEPLOYMENT.md` | This file |
 
 The image is built locally and pushed to the GitLab registry via `deployment_docker/deploy.sh`. The server only
 needs `deployment_docker/docker-compose.yml` and `.env` — no source code or data files live on the server.
-The Docker image creates empty `data_files/` and `gpx_files/` directories; all data comes from volume mounts on the VPS.
+The Docker image creates empty `data_files/` directory; all data comes from volume mounts on the VPS.
 
 ### Data Persistence During Deployment
 
@@ -62,7 +62,7 @@ When you deploy a new image, **some data persists** while **other data is replac
 |-----------|-----------------|----------------|-----------------------------|-------|
 | **Garmin tokens** | `~/apps/garmin-running-analysis/garmin_tokens/` | `/root/.garminconnect` | ✅ **Yes** | OAuth tokens for Garmin Connect API |
 | **Application logs** | `~/apps/garmin-running-analysis/logs/` | `/app/logs` | ✅ **Yes** | `app.log` with all application logs |
-| **GPX files** | `~/apps/garmin-running-analysis/gpx_files/` | `/app/gpx_files` | ✅ **Yes** | Downloaded GPX files for map display |
+| **GPX files** | `~/apps/garmin-running-analysis/data_files/gpx_files/` | `/app/data_files/gpx_files` | ✅ **Yes** | Downloaded GPX files for map display |
 | **Activity data** | `~/apps/garmin-running-analysis/data_files/` | `/app/data_files` | ✅ **Yes** | `data.parquet`, `splits.parquet`, `gpx_metadata.parquet` |
 | **Track data** | `~/apps/garmin-running-analysis/data_files/` | `/app/data_files` | ✅ **Yes** | `tracks.parquet`, `track_assignments.parquet` |
 | **Environment file** | `~/apps/garmin-running-analysis/.env` | Loaded into container env | ✅ **Yes** | Configuration file (changes require container restart) |
