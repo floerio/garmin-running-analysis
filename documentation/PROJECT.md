@@ -398,7 +398,7 @@ All LLM prompts are externalized into Markdown files for runtime editing.
 | **`data.csv` baked into image** | No volume mount needed; deploy script handles updates via a new image build |
 | **Token persistence** | Garmin OAuth tokens persisted in `garmin_tokens/` via Docker volume mount; survives container restarts |
 | **Log persistence** | Application logs persisted to `logs/app.log` via Docker volume mount; accessible from host filesystem |
-| **Run Explorer** | Browse activities with pagination, click to view splits, maps, and elevation profiles; no LLM required |
+| **Run Explorer** | Browse activities with pagination, click to view splits, maps, and elevation profiles; includes data quality indicators for GPS tracks; no LLM required |
 | **Track Management** | Organize runs into named routes with statistics, edit names, delete tracks with cascading cleanup and safety confirmation |
 | **Garmin Connect Integration** | `src/garmin_client.py` handles authentication, pagination, split data fetching, and European decimal format conversion |
 | **Progress Display** | Text-only status updates with clear phase separation (X/Y format) and reset counters between operations |
@@ -416,6 +416,7 @@ All LLM prompts are externalized into Markdown files for runtime editing.
 - [x] **Progress Feedback**: Visual progress bars for sync operations
 - [x] **Formatting Consistency**: Data dictionary and business glossary include formatting guidelines
 - [x] **European Decimal Support**: Proper handling of comma decimal separators in both API sync and CSV upload
+- [ ] **GPX Data Quality**: Some activities have incomplete GPS data (0-4 track points instead of complete routes); see GPX Data section below
 - [ ] All other features from the backlog are now implemented.
 
 ## Recent Changes Summary
@@ -462,3 +463,29 @@ All LLM prompts are externalized into Markdown files for runtime editing.
 - **Decimal Separator**: Always uses dot (.) in numeric presentations
 
 See `documentation/PROJECT.md` for full project documentation.
+
+## GPX Data
+
+### Overview
+GPX (GPS Exchange Format) files store geographic data including track points with latitude, longitude, elevation, and timestamps for running activities.
+
+### Current State
+- **File Location**: `data_files/gpx_files/` directory
+- **File Format**: Standard GPX 1.1 format
+- **Data Quality**: Some activities have incomplete GPS data:
+  - Many files contain 0-4 track points (should be hundreds for complete runs)
+  - File sizes are small (404-993 bytes vs. 50-500KB expected for complete runs)
+  - This appears to be an issue with GPX file generation in `/Users/oliver/Projects/garmin-running-import`
+
+### Run Explorer Functionality
+The Run Explorer provides robust handling of GPX data including:
+- **Data Quality Indicators**: Visual feedback about GPS data completeness
+- **Sparse Data Handling**: Individual markers for activities with ≤10 track points
+- **Automatic Zoom**: Adjusts based on data density
+- **Clear Messaging**: Informative messages about data limitations
+- **Elevation Profiles**: Only shown when sufficient data is available
+
+### Recommendations
+1. **Fix GPX Import**: Investigate and resolve the incomplete GPX file generation in the import application
+2. **Data Validation**: Add validation during import to ensure complete GPS data
+3. **User Education**: Provide clear information about data quality expectations

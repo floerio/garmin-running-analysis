@@ -368,8 +368,17 @@ def parse_gpx_file(gpx_path: str):
         
         # Check if file exists
         if not os.path.exists(gpx_path):
-            st.error(f"GPX file not found: {gpx_path}")
-            return None, None, None, None, None
+            # Try to fix path if it points to old location
+            if "gpx_files/" in gpx_path and not gpx_path.startswith("data_files/"):
+                new_path = gpx_path.replace("gpx_files/", "data_files/gpx_files/")
+                if os.path.exists(new_path):
+                    gpx_path = new_path
+                else:
+                    print(f"GPX file not found: {gpx_path}")
+                    return None, None, None, None, None
+            else:
+                print(f"GPX file not found: {gpx_path}")
+                return None, None, None, None, None
         
         tree = ET.parse(gpx_path)
         root = tree.getroot()
@@ -386,7 +395,7 @@ def parse_gpx_file(gpx_path: str):
         min_lon = float('inf')
         max_lon = float('-inf')
         
-        # Find all track points
+        # Try with namespace first
         for trkpt in root.findall('.//gpx:trkpt', ns):
             lat = float(trkpt.get('lat'))
             lon = float(trkpt.get('lon'))
@@ -397,7 +406,32 @@ def parse_gpx_file(gpx_path: str):
             min_lon = min(min_lon, lon)
             max_lon = max(max_lon, lon)
         
+        # If no points found, try without namespace (some GPX files might not use namespaces)
         if not points:
+            for trkpt in root.findall('.//{http://www.topografix.com/GPX/1/1}trkpt'):
+                lat = float(trkpt.get('lat'))
+                lon = float(trkpt.get('lon'))
+                points.append((lat, lon))
+                
+                min_lat = min(min_lat, lat)
+                max_lat = max(max_lat, lat)
+                min_lon = min(min_lon, lon)
+                max_lon = max(max_lon, lon)
+        
+        # If still no points, try direct trkpt search without namespace
+        if not points:
+            for trkpt in root.findall('.//trkpt'):
+                lat = float(trkpt.get('lat'))
+                lon = float(trkpt.get('lon'))
+                points.append((lat, lon))
+                
+                min_lat = min(min_lat, lat)
+                max_lat = max(max_lat, lat)
+                min_lon = min(min_lon, lon)
+                max_lon = max(max_lon, lon)
+        
+        if not points:
+            print(f"GPX file exists but contains no track points: {gpx_path}")
             return None, None, None, None, None
         
         return points, min_lat, max_lat, min_lon, max_lon
@@ -425,7 +459,9 @@ def create_folium_map(points: list, min_lat: float, max_lat: float,
     center_lon = (min_lon + max_lon) / 2
     
     # Create map centered on the run
-    m = folium.Map(location=[center_lat, center_lon], zoom_start=13)
+    # Use a higher zoom level for sparse data to make points more visible
+    zoom_start = 15 if len(points) <= 10 else 13
+    m = folium.Map(location=[center_lat, center_lon], zoom_start=zoom_start)
     
     # Add title
     folium.map.Marker(
@@ -434,17 +470,34 @@ def create_folium_map(points: list, min_lat: float, max_lat: float,
         icon=folium.Icon(color="blue", icon="info-sign")
     ).add_to(m)
     
-    # Add track line
-    folium.PolyLine(
-        points,
-        color="red",
-        weight=3,
-        opacity=0.8,
-        popup=title
-    ).add_to(m)
+    # Add track line if we have multiple points
+    if len(points) > 1:
+        folium.PolyLine(
+            points,
+            color="red",
+            weight=3,
+            opacity=0.8,
+            popup=title
+        ).add_to(m)
     
-    # Fit bounds
-    m.fit_bounds([[min_lat, min_lon], [max_lat, max_lon]])
+    # Add individual markers for each point to make sparse data more visible
+    if len(points) <= 10:  # Only add markers for sparse data
+        for i, (lat, lon) in enumerate(points):
+            folium.CircleMarker(
+                location=[lat, lon],
+                radius=5,
+                color='blue',
+                fill=True,
+                fill_color='blue',
+                popup=f"Point {i+1}: ({lat:.6f}, {lon:.6f})"
+            ).add_to(m)
+    
+    # Fit bounds - expand bounds slightly for single point to avoid zooming too close
+    bounds_padding = 0.01 if len(points) <= 1 else 0.005
+    m.fit_bounds([
+        [min_lat - bounds_padding, min_lon - bounds_padding],
+        [max_lat + bounds_padding, max_lon + bounds_padding]
+    ])
     
     return m
 
@@ -612,12 +665,19 @@ def display_elevation_profile_for_activity(activity_id: int, activity_title: str
             points, min_lat, max_lat, min_lon, max_lon = parse_gpx_with_elevation(gpx_path)
             
             if points and len(points) >= 2:
+                # Check if we have enough variation in elevation for a meaningful profile
+                elevations = [p[2] for p in points]
+                elevation_range = max(elevations) - min(elevations)
+                
+                if elevation_range < 1:  # Less than 1 meter variation
+                    st.info(f"Elevation data shows minimal variation ({elevation_range:.1f}m). This may be a flat route or the elevation data may be incomplete.")
+                
                 fig = create_elevation_profile(points, title=f"Elevation: {activity_title}")
                 if fig:
                     st.pyplot(fig)
                     return
             else:
-                st.warning("GPX file exists but contains insufficient data for elevation profile.")
+                st.info("Not enough data for elevation profile (requires at least 2 track points with elevation data).")
         else:
             st.warning("GPX metadata exists but cannot be loaded.")
     else:
@@ -703,19 +763,30 @@ def display_map_for_activity(activity_id: int, activity_title: str):
             # Display map
             points, min_lat, max_lat, min_lon, max_lon = parse_gpx_file(gpx_path)
             
-            if points:
+            if points and len(points) > 0:
+                # Check if we have enough points for a meaningful track
+                if len(points) < 3:
+                    st.warning(f"GPX file contains only {len(points)} track point(s). This may not provide a complete route visualization.")
+                
                 m = create_folium_map(
                     points, min_lat, max_lat, min_lon, max_lon,
                     title=activity_title
                 )
                 st_folium(m, width="stretch", height=400)
                 
-                # Display elevation profile
-                st.markdown("---")
-                st.subheader("📈 Elevation Profile")
-                display_elevation_profile_for_activity(activity_id, activity_title)
+                # Display elevation profile only if we have enough data
+                if len(points) >= 2:
+                    st.markdown("---")
+                    st.subheader("📈 Elevation Profile")
+                    display_elevation_profile_for_activity(activity_id, activity_title)
+                else:
+                    st.info("Not enough data for elevation profile (requires at least 2 track points).")
             else:
-                st.warning("GPX file exists but contains no track points.")
+                st.warning("GPX file exists but contains no usable track points. This activity may have been recorded without GPS or the GPS data may be incomplete.")
+                
+                # Show metadata info for debugging
+                if metadata is not None:
+                    st.info(f"GPX metadata: {metadata['num_points']} points recorded, file size: {metadata['file_size']} bytes")
         else:
             st.warning("GPX metadata exists but cannot be loaded.")
     else:

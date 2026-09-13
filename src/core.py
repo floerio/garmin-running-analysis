@@ -977,7 +977,26 @@ def save_gpx_metadata(metadata_df: pd.DataFrame) -> bool:
 def has_gpx_data(activity_id: int) -> bool:
     """Check if GPX data exists for an activity."""
     metadata = load_gpx_metadata()
-    return activity_id in metadata["activity_id"].values if not metadata.empty else False
+    if metadata.empty or activity_id not in metadata["activity_id"].values:
+        return False
+    
+    # Check if the file actually exists at the stored path
+    meta = metadata[metadata["activity_id"] == activity_id].iloc[0]
+    file_path = str(meta["file_path"])
+    
+    # Fix path if it points to old location
+    if "gpx_files/" in file_path and not file_path.startswith("data_files/"):
+        old_path = file_path
+        new_path = f"data_files/{old_path}"
+        if os.path.exists(new_path):
+            # Update the file_path in the metadata
+            metadata.loc[metadata["activity_id"] == activity_id, "file_path"] = new_path
+            save_gpx_metadata(metadata)
+            return True
+        else:
+            return os.path.exists(old_path)
+    else:
+        return os.path.exists(file_path)
 
 
 def get_gpx_metadata_for_activity(activity_id: int) -> Optional[pd.Series]:
@@ -988,7 +1007,19 @@ def get_gpx_metadata_for_activity(activity_id: int) -> Optional[pd.Series]:
     result = metadata[metadata["activity_id"] == activity_id]
     if result.empty:
         return None
-    return result.iloc[0]
+    
+    # Fix file path if it points to old location
+    meta = result.iloc[0]
+    if "gpx_files/" in str(meta["file_path"]) and not str(meta["file_path"]).startswith("data_files/"):
+        old_path = meta["file_path"]
+        new_path = f"data_files/{old_path}"
+        if os.path.exists(new_path):
+            # Update the file_path in the metadata
+            metadata.loc[metadata["activity_id"] == activity_id, "file_path"] = new_path
+            save_gpx_metadata(metadata)
+            meta["file_path"] = new_path
+    
+    return meta
 
 
 def add_gpx_metadata(activity_id: int, file_path: str, min_lat: float, max_lat: float,
