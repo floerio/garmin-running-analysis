@@ -62,11 +62,9 @@ client = OpenAI(
 )
 
 DATA_DIR = "data_files"
-CSV_FILE = f"{DATA_DIR}/data.csv"
 PARQUET_FILE = f"{DATA_DIR}/data.parquet"
-SPLITS_CSV_FILE = f"{DATA_DIR}/splits.csv"
 SPLITS_PARQUET_FILE = f"{DATA_DIR}/splits.parquet"
-GPX_DIR = "data_files/gpx_files"
+GPX_DIR = f"{DATA_DIR}/gpx_files"
 GPX_METADATA_FILE = f"{DATA_DIR}/gpx_metadata.parquet"
 MODEL = os.getenv("OPENAI_MODEL", "gpt-4o")
 MODEL_SELECTION_POSSIBLE = os.getenv("MODEL_SELECTION_POSSIBLE", "").strip().lower() == "true"
@@ -103,212 +101,6 @@ def get_available_models() -> list[str]:
         return [MODEL]  # fallback to env-configured model
 
 
-# ── Step 0: Convert CSV to Parquet if needed ─────────────────────────────────
-def ensure_parquet(csv_file: str = CSV_FILE, parquet_file: str = PARQUET_FILE) -> str:
-    # Ensure data directory exists
-    os.makedirs(DATA_DIR, exist_ok=True)
-    
-    csv_mtime = os.path.getmtime(csv_file)
-    parquet_exists = os.path.exists(parquet_file)
-    parquet_mtime = os.path.getmtime(parquet_file) if parquet_exists else 0
-
-    if not parquet_exists or csv_mtime > parquet_mtime:
-        con = duckdb.connect()
-        con.execute(
-            f"COPY (SELECT * FROM read_csv_auto('{csv_file}', sample_size=-1, ignore_errors=true)) "
-            f"TO '{parquet_file}' (FORMAT PARQUET)"
-        )
-        
-        # Also convert splits.csv if it exists
-        if os.path.exists(SPLITS_CSV_FILE):
-            splits_csv_mtime = os.path.getmtime(SPLITS_CSV_FILE)
-            splits_parquet_exists = os.path.exists(SPLITS_PARQUET_FILE)
-            splits_parquet_mtime = os.path.getmtime(SPLITS_PARQUET_FILE) if splits_parquet_exists else 0
-            
-            if not splits_parquet_exists or splits_csv_mtime > splits_parquet_mtime:
-                con.execute(
-                    f"COPY (SELECT * FROM read_csv_auto('{SPLITS_CSV_FILE}', sample_size=-1, ignore_errors=true)) "
-                    f"TO '{SPLITS_PARQUET_FILE}' (FORMAT PARQUET)"
-                )
-                return f"Converted {csv_file} → {parquet_file} and {SPLITS_CSV_FILE} → {SPLITS_PARQUET_FILE}"
-        
-        return f"Converted {csv_file} → {parquet_file}"
-    return f"Using existing {parquet_file}"
-
-
-# ── Data Upload Functions ──────────────────────────────────────────────────
-# Unique key columns for duplicate detection (Option A: Date + Title + Activity Type)
-UNIQUE_KEY_COLS = ["Date", "Title", "Activity Type"]
-
-
-def validate_csv_structure(uploaded_df: pd.DataFrame, existing_df: pd.DataFrame) -> tuple[bool, str]:
-    """Validate that uploaded CSV has the same column structure as existing data.
-    
-    Args:
-        uploaded_df: DataFrame from uploaded CSV
-        existing_df: DataFrame from existing parquet
-        
-    Returns:
-        Tuple of (is_valid: bool, error_message: str)
-    """
-    uploaded_cols = set(uploaded_df.columns)
-    existing_cols = set(existing_df.columns)
-    
-    # Debug logging
-    logger.info(f"Uploaded CSV columns: {sorted(uploaded_cols)}")
-    logger.info(f"Existing data columns: {sorted(existing_cols)}")
-    
-    if uploaded_cols == existing_cols:
-        return True, ""
-    
-    missing_in_upload = existing_cols - uploaded_cols
-    extra_in_upload = uploaded_cols - existing_cols
-    
-    error_parts = []
-    if missing_in_upload:
-        error_parts.append(f"Missing columns: {sorted(missing_in_upload)}")
-    if extra_in_upload:
-        error_parts.append(f"Extra columns: {sorted(extra_in_upload)}")
-    
-    return False, " | ".join(error_parts)
-
-
-def merge_data(new_csv_path: str, csv_file: str = CSV_FILE, parquet_file: str = PARQUET_FILE) -> tuple[int, str]:
-    """Merge new CSV data with existing data, skipping duplicates.
-    
-    Uses UNIQUE_KEY_COLS (Date + Title + Activity Type) to identify duplicates.
-    
-    Args:
-        new_csv_path: Path to uploaded CSV file
-        csv_file: Path to existing CSV (will be updated)
-        parquet_file: Path to parquet file (will be regenerated)
-        
-    Returns:
-        Tuple of (rows_added: int, message: str)
-    """
-    # Load existing data
-    if not os.path.exists(parquet_file):
-        # If no existing data, just copy the new file
-        import shutil
-        shutil.copy(new_csv_path, csv_file)
-        ensure_parquet(csv_file, parquet_file)
-        # Count rows in new file
-        try:
-            new_df = pd.read_csv(new_csv_path, on_bad_lines='skip', decimal=',')
-        except Exception:
-            new_df = pd.read_csv(new_csv_path, on_bad_lines='skip')
-        
-        return len(new_df), f"✅ Created new dataset with {len(new_df)} activities"
-    
-    existing_df = pd.read_parquet(parquet_file)
-    
-    # Load new data with European decimal format handling
-    # Use on_bad_lines='skip' to handle any problematic rows
-    # Handle comma decimal separators (European format)
-    try:
-        # Try reading with comma as decimal separator
-        new_df = pd.read_csv(new_csv_path, on_bad_lines='skip', decimal=',')
-    except Exception:
-        # Fallback to default if comma decimal fails
-        new_df = pd.read_csv(new_csv_path, on_bad_lines='skip')
-    
-
-    
-    # Validate structure
-    is_valid, error_msg = validate_csv_structure(new_df, existing_df)
-    if not is_valid:
-        return 0, f"❌ Column structure mismatch: {error_msg}"
-    
-    # Check for required unique key columns
-    for col in UNIQUE_KEY_COLS:
-        if col not in new_df.columns:
-            return 0, f"❌ Missing required column for duplicate detection: {col}"
-    
-    # Normalize string columns: strip whitespace and convert to string
-    for col in UNIQUE_KEY_COLS:
-        if col in existing_df.columns:
-            existing_df[col] = existing_df[col].astype(str).str.strip()
-        if col in new_df.columns:
-            new_df[col] = new_df[col].astype(str).str.strip()
-    
-    # Normalize Date column to consistent format (YYYY-MM-DD HH:MM:SS)
-    # Handle various Garmin date formats
-    if "Date" in existing_df.columns:
-        existing_df["Date"] = pd.to_datetime(existing_df["Date"], errors='coerce').dt.strftime('%Y-%m-%d %H:%M:%S')
-    if "Date" in new_df.columns:
-        new_df["Date"] = pd.to_datetime(new_df["Date"], errors='coerce').dt.strftime('%Y-%m-%d %H:%M:%S')
-    
-    # Create unique keys for both DataFrames
-    existing_df["__merge_key__"] = existing_df[UNIQUE_KEY_COLS].astype(str).apply("|".join, axis=1)
-    new_df["__merge_key__"] = new_df[UNIQUE_KEY_COLS].astype(str).apply("|".join, axis=1)
-    
-    # Find new rows (not in existing data)
-    new_rows = new_df[~new_df["__merge_key__"].isin(existing_df["__merge_key__"])]
-    
-    if new_rows.empty:
-        return 0, "ℹ️ No new activities found in uploaded file"
-    
-    # Merge: existing + new rows
-    merged_df = pd.concat([existing_df, new_rows], ignore_index=True)
-    
-    # Remove temporary key column
-    merged_df = merged_df.drop(columns=["__merge_key__"])
-    new_df = new_df.drop(columns=["__merge_key__"])
-    
-    # Save merged data to CSV
-    merged_df.to_csv(csv_file, index=False)
-    
-    # Regenerate parquet
-    ensure_parquet(csv_file, parquet_file)
-    
-    return len(new_rows), f"✅ Added {len(new_rows)} new activities"
-
-
-def save_uploaded_file(uploaded_file, save_path: str) -> str:
-    """Save an uploaded Streamlit file to disk.
-    
-    Args:
-        uploaded_file: Streamlit UploadedFile object
-        save_path: Where to save the file
-        
-    Returns:
-        Path to saved file
-    """
-    with open(save_path, "wb") as f:
-        f.write(uploaded_file.getbuffer())
-    return save_path
-
-
-def save_uploaded_file_bytes(csv_bytes: bytes, save_path: str) -> None:
-    """Write raw CSV bytes to disk."""
-    with open(save_path, "wb") as f:
-        f.write(csv_bytes)
-
-
-def extract_csv_from_zip(file_bytes: bytes) -> tuple[bytes | None, str]:
-    """Extract a single CSV from a ZIP file given as raw bytes.
-
-    Returns (csv_bytes, error_message).
-    csv_bytes is None on error; error_message is empty string on success.
-    """
-    try:
-        with zipfile.ZipFile(io.BytesIO(file_bytes)) as zf:
-            csv_names = [
-                n for n in zf.namelist()
-                if n.lower().endswith(".csv") and not os.path.basename(n).startswith("__")
-            ]
-            if not csv_names:
-                return None, "The ZIP file does not contain any CSV file."
-            if len(csv_names) > 1:
-                return None, (
-                    f"The ZIP file contains multiple CSV files: {csv_names}. "
-                    "Please provide a ZIP with exactly one CSV."
-                )
-            return zf.read(csv_names[0]), ""
-    except zipfile.BadZipFile:
-        return None, "The uploaded file is not a valid ZIP file."
-
-
 # ── Result formatting for LLM prompts ───────────────────────────────────────
 def format_result_for_prompt(df: pd.DataFrame) -> str:
     """Format a query result DataFrame as a text table for injection into LLM prompts.
@@ -330,6 +122,10 @@ def format_result_for_prompt(df: pd.DataFrame) -> str:
 
 # ── Step 1: Inspect Parquet schema for the LLM ──────────────────────────────
 def get_schema(parquet_file: str = PARQUET_FILE) -> str:
+    # Check if Parquet file exists
+    if not os.path.exists(parquet_file):
+        return "No data available. Please sync with Garmin Connect on the Configuration page."
+    
     con = duckdb.connect()
     con.execute(f"CREATE VIEW data AS SELECT * FROM read_parquet('{parquet_file}')")
     col_info_df = con.execute("DESCRIBE data").df()
@@ -356,6 +152,9 @@ def get_schema_df(parquet_file: str = PARQUET_FILE) -> pd.DataFrame:
     
     Returns a DataFrame with schema information for both data and splits tables.
     """
+    if not os.path.exists(parquet_file):
+        return pd.DataFrame(columns=["Column", "Type", "Table"])
+    
     con = duckdb.connect()
     con.execute(f"CREATE VIEW data AS SELECT * FROM read_parquet('{parquet_file}')")
     df = con.execute("DESCRIBE data").df()[["column_name", "column_type"]]
@@ -859,9 +658,14 @@ def answer_question(question: str, schema: str, history: Optional[list] = None, 
 
 # ── Garmin Sync Integration ─────────────────────────────────────────────────
 def sync_garmin_activities():
-    """Sync activities from Garmin Connect to local CSV."""
-    from .garmin_client import sync_garmin_activities as _sync_garmin_activities
-    return _sync_garmin_activities()
+    """Sync activities from Garmin Personal API to local Parquet."""
+    from .data_sync import DataSync
+    sync = DataSync()
+    try:
+        success = sync.sync(rebuild=False, sync_gpx=True)
+        return success
+    finally:
+        sync.close()
 
 
 # ── GPX Utilities ────────────────────────────────────────────────────────────

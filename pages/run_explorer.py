@@ -28,7 +28,8 @@ from src.core import (
     ensure_gpx_dir,
     add_gpx_metadata,
 )
-from src.garmin_client import download_gpx_for_activity
+# GPX download is now handled via DataSync from Garmin Personal API
+# from src.garmin_client import download_gpx_for_activity
 
 # Track management
 TRACKS_FILE = f"{DATA_DIR}/tracks.parquet"
@@ -698,13 +699,28 @@ def download_and_store_gpx(activity_id: int) -> bool:
     # Define file path
     gpx_path = get_gpx_file_path(activity_id)
     
-    # Download GPX
+    # Download GPX using Personal API
     with st.spinner(f"Downloading GPX for activity {activity_id}..."):
-        success = download_gpx_for_activity(activity_id, gpx_path)
+        try:
+            from src.data_sync import DataSync
+            sync = DataSync()
+            # Download as ZIP first
+            zip_path = f"{os.path.dirname(gpx_path)}/{activity_id}.zip"
+            success = sync.api.download_activity_zip(activity_id, zip_path)
+            if success:
+                # Extract GPX from ZIP
+                success = sync._extract_gpx_from_zip(zip_path, gpx_path)
+                if success:
+                    # Update metadata
+                    sync._update_gpx_metadata(activity_id, gpx_path)
+            sync.close()
+        except Exception as e:
+            st.error(f"Failed to download GPX for activity {activity_id}: {e}")
+            logger.error(f"GPX download error: {e}")
+            return False
     
-    if not success:
-        st.error(f"Failed to download GPX for activity {activity_id}. "
-                 f"Make sure GARMIN_EMAIL and GARMIN_PASSWORD are set in your environment.")
+    if not os.path.exists(gpx_path):
+        st.error(f"GPX file not found at {gpx_path}")
         return False
     
     # Parse GPX to get bounds

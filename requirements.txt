@@ -6,6 +6,7 @@ matplotlib
 streamlit
 reportlab
 requests
-garminconnect
 folium
 streamlit-folium
+garmin-connect-personal-api-python>=1.0.0
+fitdecode

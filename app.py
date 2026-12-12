@@ -33,10 +33,15 @@ if authenticated:
     # ── One-time startup: data + schema ──────────────────────────────────────
     # Note: Not cached to ensure schema is always up-to-date with splits table
     def setup():
-        core.ensure_parquet()
+        # Data is now managed via Garmin Personal API sync (no CSV conversion)
+        # Just verify Parquet files exist and get schema
         return core.get_schema(), core.get_schema_df()
     
     schema, schema_df = setup()
+    
+    # Check if data exists
+    if not os.path.exists(core.PARQUET_FILE):
+        st.warning("No data found. Please sync with Garmin Connect on the Configuration page.")
 
     st.session_state["schema"] = schema
     st.session_state["schema_df"] = schema_df
