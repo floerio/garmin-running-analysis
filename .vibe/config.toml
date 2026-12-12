@@ -1,0 +1,146 @@
+# Garmin Running Analysis - Local Vibe Configuration
+# This file is loaded when the project folder is trusted
+# SAFE TO COMMIT - contains no secrets
+
+# =============================================================================
+# MODEL SELECTION
+# =============================================================================
+
+# Active model to use for this project
+# Override in config.local.toml for local testing
+active_model = "mistral-medium-3.5"
+
+# =============================================================================
+# PROVIDER CONFIGURATION
+# =============================================================================
+
+# Provider base URL (non-secret, safe to commit)
+# API key is loaded from .vibe/.env via MISTRAL_API_KEY
+[[providers]]
+name = "mistral"
+api_base = "https://api.mistral.ai/v1"
+api_key_env_var = "MISTRAL_API_KEY"
+
+# =============================================================================
+# TOOL PERMISSIONS
+# =============================================================================
+
+# Default permission for tools: "ask", "always", or "never"
+# permission = "ask"
+
+# Per-tool configuration overrides
+[tools.bash]
+# Allowlist of commands that can be run without approval
+allowlist = ["git", "python", "node", "npm", "yarn", "pandas", "python3"]
+
+# Disable specific tools
+# disabled_tools = []
+
+# Enable only specific tools (empty list = all enabled)
+# enabled_tools = []
+
+# =============================================================================
+# FILE SYSTEM PERMISSIONS
+# =============================================================================
+
+# Access to files outside the working directory: "ask", "deny", or "allow"
+# outside_workdir = "ask"
+
+# Sensitive file patterns that require approval (default: .env, .env.*)
+# sensitive_file_patterns = ["**/.env*", "**/.env"]
+
+# =============================================================================
+# BEHAVIOR SETTINGS
+# =============================================================================
+
+# Theme: "auto", "mistral-dark", "mistral-light"
+# theme = "auto"
+
+# Enable file autocompletion for @ mentions
+enable_file_autocomplete = true
+
+# Watch filesystem for changes to refresh @ suggestions and skill changes
+file_watcher_for_autocomplete = true
+
+# Collapse turn details (intermediate steps) once answer is complete
+# collapse_turn_details = false
+
+# Show dangerous directory warning at startup
+# show_dangerous_directory_warning = true
+
+# =============================================================================
+# SESSION LOGGING
+# =============================================================================
+
+[session_logging]
+# Enable session logging
+enabled = true
+
+# Directory to save session logs (default: ~/.vibe/logs/session)
+# save_dir = ""
+
+# Prefix for session files
+# session_prefix = "session"
+
+# Generate session titles automatically
+generate_titles = true
+
+# =============================================================================
+# SKILL CONFIGURATION
+# =============================================================================
+
+# Additional skill search paths specific to this project
+# skill_paths = []
+
+# Enable only specific skills for this project
+# enabled_skills = []
+
+# Disable specific skills for this project
+# disabled_skills = []
+
+# =============================================================================
+# AGENT CONFIGURATION
+# =============================================================================
+
+# Default agent for this project
+# default_agent = "default"
+
+# Default approval policy for this project
+# default_approval_policy = "accept-edits"
+
+# =============================================================================
+# API TIMEOUTS
+# =============================================================================
+
+# API request timeout in seconds
+# api_timeout = 720.0
+
+# Retry budget for retryable API failures in seconds
+# api_retry_max_elapsed_time = 300.0
+
+# =============================================================================
+# GIT SETTINGS
+# =============================================================================
+
+# Include commit signature (Co-Authored-By) in commits
+include_commit_signature = true
+
+# Worktree copy-on-write for macOS (clone worktrees from template)
+# worktree_copy_on_write = true
+
+# =============================================================================
+# PR MONITORING
+# =============================================================================
+
+# Track session's PRs/MRs (requires gh/glab CLI)
+# enable_pr_monitoring = true
+
+# =============================================================================
+# SYSTEM PROMPT
+# =============================================================================
+
+# System prompt ID: "cli", "lean", or custom .md filename
+# system_prompt_id = "cli"
+
+# Include project context (git info, cwd) in system prompt
+include_project_context = true
