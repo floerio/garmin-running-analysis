@@ -1,6 +1,6 @@
 services:
   app:
-    image: registry.iteragit.iteratec.de/ofl/garmin-running-analysis:latest
+    image: ghcr.io/ofl/garmin-running-analysis:latest
     container_name: garmin-running-analysis
     restart: unless-stopped
     env_file:
