@@ -21,12 +21,13 @@ A personal AI-powered data assistant for Garmin running data. Ask questions in p
 - ✏️ **Runtime-editable prompts** — edit all AI prompts via the Config page without code changes
 - 📚 **Business Glossary** — domain terms injected into prompts for better SQL generation
 
-- 📥 **Data upload** — upload Garmin CSV or ZIP files to merge new activities (duplicates skipped, European decimal support)
-- 🔄 **Garmin Connect sync** — automatically fetch and sync your latest activities from Garmin Connect with text-only progress updates
-- 🔄 **Full data reload** — completely refresh your dataset from Garmin Connect with backup
-- 📤 **Data download** — download current dataset as CSV
+
+- 🔄 **Garmin Personal API sync** — automatically fetch and sync your latest activities from Garmin's official Personal API with progress bar
+- 🔄 **Full data reload** — completely refresh your dataset from Garmin Personal API with `--rebuild` flag
+- 🔄 **Limited sync** — sync only N most recent activities with `--limit N` flag for testing
+- 📤 **Data download** — download current dataset as Parquet
 - 📁 **Data folder organization** — all data files stored in `data_files/` subfolder for cleaner structure
-- 📊 **Split data support** — full support for Garmin split/lap data with separate `splits.csv` and `splits.parquet` files
+- 📊 **Split data support** — full support for Garmin split/lap data with `splits.parquet`
 - 📊 **SQL uses splits** — questions like "analyse my last run" now automatically use split data for detailed analysis
 - 🔎 **SQL Browser splits support** — can now query the splits table directly
 - 🏃 **Run Explorer** — browse activities in a paginated table, click to view splits, maps, and elevation profiles (no LLM required)
@@ -49,13 +50,13 @@ A personal AI-powered data assistant for Garmin running data. Ask questions in p
 | LLM | OpenAI-compatible API (Mistral, Claude, GPT, …) |
 | Charts | matplotlib |
 | PDF export | ReportLab |
-| Data | Garmin Connect CSV export with split/lap data |
+| Data | Garmin Personal API |
 
 ---
 
 ## Quick Start
 
-**Prerequisites:** Python 3.14+, an OpenAI-compatible API key, and Garmin Connect credentials for sync functionality
+**Prerequisites:** Python 3.14+, an OpenAI-compatible API key, and a Garmin Personal API key for sync functionality
 
 ```bash
 git clone git@iteragit.iteratec.de:ofl/garmin-running-analysis.git
@@ -73,16 +74,35 @@ OPENAI_BASE_URL=https://api.mistral.ai/v1
 OPENAI_MODEL=mistral-medium-latest
 APP_PASSWORD=<optional-password>
 # MODEL_SELECTION_POSSIBLE=true   # Show model selector on Config page
-GARMIN_EMAIL=<your-email>              # Required for Garmin Connect sync
-GARMIN_PASSWORD=<your-password>        # Required for Garmin Connect sync
+GARMIN_PERSONAL_API_KEY=<your-personal-api-key>  # Required for Garmin Personal API sync
 ```
+
+**Get your Personal API key:**
+1. Go to: https://connect.garmin.com/app/settings/personalApiToken
+2. Click "Create Personal API Key"
+3. Copy the key to your `.env` file
 
 Launch the web UI:
 ```bash
 streamlit run app.py
 ```
 
-Or use the CLI:
+Or use the CLI for sync:
+```bash
+# Full rebuild with all activities
+python -m src.garmin_sync --rebuild
+
+# Rebuild with only 100 most recent activities (for testing)
+python -m src.garmin_sync --rebuild --limit 100
+
+# Incremental sync (new activities only)
+python -m src.garmin_sync
+
+# Skip GPX downloads (faster)
+python -m src.garmin_sync --rebuild --no-gpx
+```
+
+Or query your data:
 ```bash
 python -m src.query_assistant "how many runs have I done?"
 python -m src.query_assistant "show my total distance per month"
@@ -97,13 +117,44 @@ python run_tests.py --cov       # Run with coverage analysis
 
 ---
 
+## Data Sync Flow
+
+The app uses Garmin's **official Personal API**. Here's how the data flows:
+
+### Rebuild Process
+1. **Authenticate** – Your Personal API key is exchanged for a secure bearer token
+2. **Cleanup** – Existing data files are deleted for a fresh start
+3. **Fetch Activity List** – Garmin API returns your activities (most recent first)
+4. **Process Each Activity** – For each activity:
+   - Fetch full details (date, distance, duration, HR, etc.)
+   - Download ZIP file containing FIT data
+   - Extract splits/laps from the FIT file
+   - Optionally: Convert FIT to GPX for map display
+5. **Save Data** – All data is saved to Parquet files for fast querying
+
+### Output Files
+| File | Purpose | Format |
+|------|---------|--------|
+| `data_files/data.parquet` | Activities data (date, distance, time, HR, etc.) | Table |
+| `data_files/splits.parquet` | Split/lap data (split times, pace, HR per km/mile) | Table |
+| `data_files/gpx_files/*.gpx` | GPS track data for map display | GPS Exchange Format |
+| `data_files/gpx_metadata.parquet` | Quick lookup of GPX file properties | Table |
+
+### Key Features
+- **Direct API integration** – Data flows directly from Garmin Personal API to Parquet
+- **FIT to GPX conversion** – Personal API provides FIT files, which are auto-converted to GPX
+- **Rate limited** – Garmin allows 100 API calls/minute, large syncs take time
+- **Progress tracking** – Visual progress bar in Streamlit, text updates in CLI
+
+---
+
 ## How It Works
 
 ```
 User Question
      │
      ▼
-1. ensure_parquet()            CSV → Parquet (only when data.csv is newer)
+1. load_parquet()            Load data from Parquet files
      │
      ▼
 2. get_schema()                Column names, types + 5 sample rows → passed to LLM
@@ -143,8 +194,12 @@ User Question
 
 ## Data
 
-Garmin Connect running export with 358 activities (Oct 2023 – Aug 2026), including:
-distance, pace, heart rate, cadence, power, elevation, stride length, and more.
+Data is fetched from **Garmin Personal API**.
+
+The app includes comprehensive running data:
+- Distance, pace, heart rate, cadence, power, elevation, stride length, and more
+- Split/lap data for detailed analysis
+- GPS track data for map visualization
 
 Locations: Hamburg, Gremersdorf, Kungälv.
 
@@ -159,15 +214,13 @@ Locations: Hamburg, Gremersdorf, Kungälv.
 | `OPENAI_MODEL` | Default model (e.g. `mistral-medium-latest`) |
 | `APP_PASSWORD` | Optional — enables password gate in the web UI |
 | `MODEL_SELECTION_POSSIBLE` | Set to `true` to show model selector on the Config page |
-| `GARMIN_EMAIL` | Required for Garmin Connect sync |
-| `GARMIN_PASSWORD` | Required for Garmin Connect sync |
+| `GARMIN_PERSONAL_API_KEY` | **Recommended** – Personal API key from https://connect.garmin.com/app/settings/personalApiToken |
 
 Any OpenAI-compatible provider works.
 
 ### Data Management
-- **Garmin Connect Sync**: Automatically fetch and sync your latest activities directly from Garmin Connect (no manual export needed)
-- **Upload**: Merge new Garmin CSV data via the Config page. Accepts `.csv` or `.zip` (ZIP must contain exactly one CSV). Duplicates (based on `Date + Title + Activity Type`) are automatically skipped.
-- **Download**: Export your current dataset as CSV from the Config page.
+- **Garmin Personal API Sync**: Automatically fetch and sync your activities directly from Garmin's official Personal API. No manual export needed. Supports `--rebuild` for full refresh and `--limit N` for testing with a subset.
+- **Download**: Export your current dataset as Parquet from the Config page.
 
 ### Prompt System
 All LLM prompts are stored as Markdown files in `prompts/` and can be edited at runtime via the Config page. User overrides are saved to `prompts/user/` (gitignored); originals are never modified.
@@ -228,7 +281,10 @@ garmin-running-analysis/
 │   ├── data_dictionary_manager.py
 │   ├── business_glossary_manager.py
 │   ├── ui_utils.py               # Shared UI helpers: password gate, prompt history, PDF export
-│   └── query_assistant.py        # CLI entry point
+│   ├── query_assistant.py        # CLI entry point
+│   ├── garmin_sync.py            # CLI sync interface
+│   ├── garmin_personal_api_client.py  # Garmin Personal API wrapper
+│   └── data_sync.py              # Data sync logic (API → Parquet)
 ├── prompts/                      # AI prompt files (Markdown, {placeholder} syntax)
 │   ├── sql_guidelines.md
 │   ├── generate_sql.md
@@ -249,10 +305,10 @@ garmin-running-analysis/
 ├── business_glossary/
 │   └── default.md
 ├── data_files/                   # Data subfolder for cleaner structure
-│   ├── data.csv                  # Garmin running export (baked into Docker image)
-│   ├── data.parquet              # Auto-generated from data.csv
-│   ├── splits.csv                # Split/lap data for each activity
-│   └── splits.parquet            # Auto-generated from splits.csv
+│   ├── data.parquet              # Activities data from Garmin Personal API
+│   ├── splits.parquet            # Split/lap data from Garmin Personal API
+│   ├── gpx_files/                # GPX track files (converted from FIT)
+│   └── gpx_metadata.parquet     # GPX file metadata
 ├── requirements.txt
 ├── deployment_docker/
 │   ├── Dockerfile

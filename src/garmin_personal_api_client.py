@@ -95,6 +95,11 @@ class GarminPersonalApiWrapper:
         batch_size = 50  # API limit observed at 50
 
         while True:
+            # Check if we've already reached the limit before fetching more
+            if len(all_activities) >= limit:
+                logger.info(f"Reached limit of {limit} activities")
+                break
+                
             batch = client.search_activities(
                 start=start,
                 limit=batch_size,
@@ -106,7 +111,13 @@ class GarminPersonalApiWrapper:
             if not batch or len(batch) == 0:
                 break
                 
-            all_activities.extend(batch)
+            # Only add activities up to the limit
+            remaining = limit - len(all_activities)
+            if remaining > 0:
+                all_activities.extend(batch[:remaining])
+            else:
+                all_activities.extend(batch)
+            
             start += batch_size
             
             # Stop if we got fewer than requested (end of results)
@@ -114,8 +125,8 @@ class GarminPersonalApiWrapper:
                 break
                 
             # Stop if we reached the limit
-            if start >= limit:
-                logger.warning(f"Reached limit of {limit} activities")
+            if len(all_activities) >= limit:
+                logger.info(f"Reached limit of {limit} activities")
                 break
 
         logger.info(f"Fetched {len(all_activities)} activities from Personal API")

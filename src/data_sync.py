@@ -635,7 +635,8 @@ class DataSync:
         progress_callback: Optional[Callable[[int, int, str], None]] = None,
         rebuild: bool = False,
         sync_gpx: bool = True,
-        gpx_delay: float = 0.5
+        gpx_delay: float = 0.5,
+        limit: Optional[int] = None
     ) -> bool:
         """
         Main sync method - fetches data from Personal API and saves to Parquet.
@@ -675,7 +676,9 @@ class DataSync:
             if progress_callback:
                 progress_callback(20, 100, "Fetching activities from Garmin Personal API...")
 
-            garmin_activities = self.api.get_activities(limit=10000)
+            # Use the provided limit, or default to 10000 (max)
+            fetch_limit = limit if limit is not None else 10000
+            garmin_activities = self.api.get_activities(limit=fetch_limit)
             total_activities = len(garmin_activities)
 
             if progress_callback:
@@ -698,7 +701,6 @@ class DataSync:
             # Step 3: Process each activity
             activity_rows = []
             split_rows = []
-            activities_needing_splits = []  # Track activities that need FIT extraction
 
             for i, activity in enumerate(activities_to_process):
                 activity_id = activity.get('activityId')
@@ -720,21 +722,40 @@ class DataSync:
                         for split in split_dtos:
                             split_rows.append(self._transform_split(split, activity_id))
                     else:
-                        # Mark this activity as needing FIT extraction for splits
-                        activities_needing_splits.append(activity_id)
-                        logger.debug(f"No splitDTOs in API response for {activity_id}, will extract from FIT")
+                        # Extract splits from FIT file immediately
+                        try:
+                            zip_path = f"{self.gpx_dir}/{activity_id}.zip"
+                            self.api.download_activity_zip(activity_id, zip_path)
+                            
+                            with zipfile.ZipFile(zip_path, 'r') as zip_ref:
+                                fit_files = [f for f in zip_ref.namelist() if f.lower().endswith('.fit')]
+                                if fit_files:
+                                    with zip_ref.open(fit_files[0]) as fit_file:
+                                        fit_data = fit_file.read()
+                                    
+                                    fit_splits = self._extract_splits_from_fit(fit_data, activity_id)
+                                    for split in fit_splits:
+                                        split_rows.append(self._transform_fit_split(split, activity_id))
+                                    
+                                    logger.debug(f"Extracted {len(fit_splits)} splits from FIT for {activity_id}")
+                            
+                            # Clean up
+                            if os.path.exists(zip_path):
+                                os.remove(zip_path)
+                        except Exception as e:
+                            logger.warning(f"Failed to extract splits from FIT for {activity_id}: {e}")
 
                 except Exception as e:
                     logger.error(f"Failed to process activity {activity_id}: {e}")
                     import traceback
                     logger.error(traceback.format_exc())
                     continue
-
+                
                 # Update progress
                 if progress_callback and (i + 1) % 5 == 0:
                     progress = 50 + int((i + 1) / len(activities_to_process) * 30)
                     progress_callback(progress, 100, f"Processing activities: {i + 1}/{len(activities_to_process)}")
-
+                
                 # Rate limiting delay
                 if i < len(activities_to_process) - 1 and gpx_delay > 0:
                     time.sleep(gpx_delay)
@@ -783,18 +804,14 @@ class DataSync:
             if progress_callback:
                 progress_callback(80, 100, f"Saved {len(combined_activities)} activities, {len(combined_splits)} splits")
 
-            # Step 7: Download GPX files and extract splits from FIT if needed
-            # We need to process all activities that need splits extraction, plus GPX download
+            # Step 7: Download GPX files if needed
+            # Splits are already extracted in the main loop above
             activities_to_download = set()
             if sync_gpx:
                 for activity in activities_to_process:
                     activity_id = activity.get('activityId')
                     if activity_id and not os.path.exists(f"{self.gpx_dir}/{activity_id}.gpx"):
                         activities_to_download.add(activity_id)
-            
-            # Add activities that need split extraction
-            for activity_id in activities_needing_splits:
-                activities_to_download.add(activity_id)
             
             if activities_to_download:
                 if progress_callback:
@@ -804,34 +821,17 @@ class DataSync:
                     gpx_path = f"{self.gpx_dir}/{activity_id}.gpx"
                     zip_path = f"{self.gpx_dir}/{activity_id}.zip"
                     
-                    need_splits = activity_id in activities_needing_splits
                     need_gpx = sync_gpx and not os.path.exists(gpx_path)
                     
-                    if need_splits or need_gpx:
+                    if need_gpx:
                         try:
                             # Download as ZIP
                             self.api.download_activity_zip(activity_id, zip_path)
                             
-                            # Process the ZIP: extract splits from FIT and/or convert to GPX
+                            # Process the ZIP: convert to GPX
                             with zipfile.ZipFile(zip_path, 'r') as zip_ref:
                                 fit_files = [f for f in zip_ref.namelist() if f.lower().endswith('.fit')]
                                 gpx_files = [f for f in zip_ref.namelist() if f.lower().endswith('.gpx')]
-                                
-                                # Extract splits from FIT if needed
-                                if need_splits and fit_files:
-                                    with zip_ref.open(fit_files[0]) as fit_file:
-                                        fit_data = fit_file.read()
-                                    
-                                    # Extract splits from FIT
-                                    fit_splits = self._extract_splits_from_fit(fit_data, activity_id)
-                                    
-                                    # Transform and collect
-                                    for split in fit_splits:
-                                        split_rows.append(self._transform_fit_split(split, activity_id))
-                                    
-                                    logger.info(f"Extracted {len(fit_splits)} splits from FIT for activity {activity_id}")
-                                elif need_splits:
-                                    logger.warning(f"No FIT file found in ZIP for activity {activity_id}")
                                 
                                 # Extract or convert GPX if needed
                                 if need_gpx:

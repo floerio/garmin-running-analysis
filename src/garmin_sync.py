@@ -6,8 +6,9 @@ Usage:
     python -m src.garmin_sync
     
     Optional arguments:
-    --rebuild    Delete existing data and reimport everything
-    --no-gpx     Skip GPX file downloads
+    --rebuild        Delete existing data and reimport everything
+    --no-gpx         Skip GPX file downloads
+    --limit N        Import only the N most recent activities (use with --rebuild for clean start)
     
 This will fetch activities from Garmin Personal API and save directly to Parquet.
 """
@@ -45,6 +46,12 @@ def main():
         action='store_true',
         help='Skip GPX file downloads'
     )
+    parser.add_argument(
+        '--limit',
+        type=int,
+        default=None,
+        help='Maximum number of activities to import (default: all)'
+    )
     args = parser.parse_args()
 
     print("🏃 Garmin Running Analysis - Activity Sync (Personal API)")
@@ -60,7 +67,8 @@ def main():
         success = sync.sync(
             progress_callback=progress_callback,
             rebuild=args.rebuild,
-            sync_gpx=not args.no_gpx
+            sync_gpx=not args.no_gpx,
+            limit=args.limit
         )
         sync.close()
         
