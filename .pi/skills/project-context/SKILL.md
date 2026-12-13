@@ -50,7 +50,7 @@ ofl-running-analysis/
 │   ├── business_glossary_manager.py# business_glossary/default.md load/save/revert
 │   ├── ui_utils.py           # Shared UI helpers: password gate, prompt history, PDF export
 │   ├── query_assistant.py    # CLI entry point
-│   └── garmin_client.py      # **Garmin Connect API integration (sync activities + splits, numeric value conversion)**
+
 ├── prompts/                  # LLM prompt files (Markdown, {placeholder} syntax)
 │   ├── sql_guidelines.md     # Shared DuckDB SQL rules block
 │   ├── generate_sql.md       # SQL generation
@@ -85,7 +85,6 @@ ofl-running-analysis/
 │   ├── Dockerfile
 │   ├── docker-compose.yml       # Volume mounts for garmin_tokens/ and logs/
 │   └── deploy.sh                 # One-command deploy: build → push GitLab Registry → pull & restart on VPS
-├── get_garmin_tokens.py         # Get Garmin OAuth tokens and deploy to VPS with --copy-to-vps flag
 ├── requirements.txt          # openai, duckdb, pandas, python-dotenv, matplotlib, streamlit, reportlab
 └── .pi/skills/               # AI coding agent skills
 ```
@@ -199,7 +198,7 @@ MODEL_SELECTION_POSSIBLE = os.getenv("MODEL_SELECTION_POSSIBLE", "").strip().low
 LLM_RESULT_ROW_LIMIT = 200
 ```
 
-Garmin Connect Sync constants in `src/garmin_client.py`:
+
 ```python
 DEFAULT_LIMIT = 10000      # Max activities to fetch
 BATCH_SIZE = 100          # Activities per API call
@@ -228,7 +227,7 @@ BATCH_SIZE = 100          # Activities per API call
 **Token refresh command (when Garmin auth fails):**
 ```bash
 cd /Users/oliver/Projects/garmin-running-analysis
-.venv/bin/python get_garmin_tokens.py --copy-to-vps ht2
+
 ```
 
 **Day-to-day server ops:**
@@ -284,7 +283,7 @@ tail -f ~/apps/ofl-running-analysis/logs/app.log
 - **Chart via `exec()`** — generated code patched before exec to fix known LLM mistakes (e.g. `set_formatter` → `set_major_formatter`)
 - **Password gate** — optional `APP_PASSWORD` prevents unauthenticated API cost abuse
 - **`data.csv` baked into image** — no volume mount needed; deploy script handles updates
-- **Garmin Connect Sync** — `src/garmin_client.py` handles authentication, pagination, **split data fetching**, and European decimal format conversion
+
 - **Progress Display** — Text-only status updates with clear phase separation (X/Y format) and reset counters
 - **Split Data Organization** — All data files in `data_files/` subfolder; splits linked to activities by `activity_id`
 - **Raw Data Preservation** — Distances stored in meters; **LLM always converts to kilometres in answers**
@@ -309,5 +308,5 @@ tail -f ~/apps/ofl-running-analysis/logs/app.log
 - Data dictionary: `data_dictionary/default.md` — **includes split data column definitions**
 - Business glossary: `business_glossary/default.md` — **includes split-related terms**
 - Prompt files: `prompts/*.md`
-- Garmin client: `src/garmin_client.py` — **handles split data fetching and sync**
+
 - Deprecated/historical docs: `documentation/_deprecated/` (ignore when updating docs)

@@ -40,10 +40,10 @@ garmin-running-analysis/
 │   ├── business_glossary_manager.py # Business glossary load/save/revert (plain Markdown)
 │   ├── ui_utils.py               # Shared UI helpers: password gate, prompt history, PDF export
 │   ├── query_assistant.py        # CLI entry point
-│   └── garmin_client.py          # Garmin Connect API integration (sync, activity + split fetching)
+
 ├── tests/
 │   ├── __init__.py               # Test package initialization
-│   ├── test_garmin_client.py     # Test suite for Garmin client functionality
+
 │   ├── test_llm_context.py       # Test suite for LLM context and prompt rendering
 │   ├── test_llm_distance_formatting_e2e.py # End-to-end distance formatting tests
 │   ├── test_llm_distance_simple.py # Simple distance formatting tests
@@ -79,7 +79,6 @@ garmin-running-analysis/
 │   ├── docker-compose.yml
 │   ├── .dockerignore
 │   └── deploy.sh                 # One-command deploy: build → push GHCR → pull & restart on VPS
-├── get_garmin_tokens.py         # Get and deploy Garmin OAuth tokens to VPS
 ├── documentation/
 │   ├── DEPLOYMENT.md             # Deployment guide
 │   ├── PROJECT.md                # This file
@@ -90,11 +89,13 @@ garmin-running-analysis/
 ---
 
 ## Data
-- **Source:** Garmin Connect activity export (CSV) or direct API sync
+- **Source:** Garmin Personal API (direct sync)
 - **Files:** 
-  - `data_files/data.csv` → auto-converted to `data_files/data.parquet` on startup
-  - `data_files/splits.csv` → auto-converted to `data_files/splits.parquet` on startup
-- **Content:** Running activities with automatic Garmin Connect sync. Key columns:
+  - `data/data_files/data.parquet` - Activities data from Personal API
+  - `data/data_files/splits.parquet` - Split/lap data from Personal API
+  - `data/data_files/gpx_files/*.gpx` - GPX track files
+  - `data/data_files/gpx_metadata.parquet` - GPX metadata
+- **Content:** Running activities synced from Garmin Personal API. Key columns:
   - `Activity Type`, `Date`, `Title`, `Distance`, `Calories`, `Time`
   - `Avg HR`, `Max HR`, `Avg Pace`, `Best Pace`
   - `Total Ascent`, `Total Descent`, `Avg Run Cadence`, `Max Run Cadence`
@@ -114,10 +115,8 @@ garmin-running-analysis/
 - **Date range:** October 2023 – September 2026
 - **Total runs:** 1312+ activities with 24,000+ splits
 
-### CSV Quirks
-- Decimal separator is `,` (e.g. `"8,76"` for distance) — handled via `TRY_CAST(REPLACE(Distance, ',', '.') AS DOUBLE)` in SQL and `decimal=','` parameter in pandas `read_csv()` for manual uploads
-- `Body Battery Drain` contains values like `'-15` — handled via `sample_size=-1, ignore_errors=true` in `read_csv_auto()`
-- **Garmin Connect Sync**: Activities imported via Garmin API use `_fix_numeric_value()` and `_fix_integer_value()` helpers to properly handle European decimal format
+### Personal API Data Format
+- Personal API returns data in standard units (meters, seconds, etc.)
 - **Split Data Format**: Raw split distances are in meters (e.g., 500.0 for 0.5 km) — LLM always converts to kilometres in answers
 
 ---
@@ -131,14 +130,13 @@ OPENAI_BASE_URL=https://api.mistral.ai/v1
 OPENAI_MODEL=mistral-medium-latest
 APP_PASSWORD=<your-password>           # If set, enables a simple password gate
 # MODEL_SELECTION_POSSIBLE=true        # If set to true, shows model selector on Config page
-GARMIN_EMAIL=<your-email>              # Required for Garmin Connect sync
-GARMIN_PASSWORD=<your-password>        # Required for Garmin Connect sync
+GARMIN_PERSONAL_API_KEY=<your-key>     # Required for Garmin Personal API sync
 ```
 
 `OPENAI_BASE_URL` must point to an OpenAI-compatible API. The app uses the Mistral API directly.
 Any OpenAI-compatible provider works — just change `OPENAI_BASE_URL` and `OPENAI_MODEL` accordingly.
 
-**Garmin Connect Configuration:** Both `GARMIN_EMAIL` and `GARMIN_PASSWORD` are required for Garmin Connect sync functionality. These credentials are used by the `GarminPythonClient` class in `src/garmin_client.py` to authenticate with Garmin Connect and fetch activities.
+
 
 ### Script constants (`src/core.py`)
 ```python
@@ -149,7 +147,7 @@ MODEL_SELECTION_POSSIBLE = os.getenv("MODEL_SELECTION_POSSIBLE", "").strip().low
 LLM_RESULT_ROW_LIMIT = 200                             # max rows passed to the LLM in prompts
 ```
 
-### Garmin Connect Sync Constants (`src/garmin_client.py`)
+
 ```python
 # Pagination limits
 DEFAULT_LIMIT = 10000      # Default limit for activity fetching
@@ -205,7 +203,7 @@ Opens in the browser at `http://localhost:8501`. Supports:
 | Page | File | Description |
 |------|------|-------------|
 | **Chat** | `pages/chat.py` | Main chat interface |
-| **Config** | `pages/config.py` | Model selector (when enabled), data upload/download, prompt editor, query editor, data dictionary editor, business glossary editor, chart toggle, chat mode toggle, follow-up suggestions toggle, **Garmin Connect sync with progress bars** |
+| **Config** | `pages/config.py` | Model selector (when enabled), data upload/download, prompt editor, query editor, data dictionary editor, business glossary editor, chart toggle, chat mode toggle, follow-up suggestions toggle, **Garmin Personal API sync with progress bars** |
 | **SQL Browser** | `pages/sql_browser.py` | Write and run DuckDB SQL directly; schema sidebar; sample queries; CSV download |
 | **Run Explorer** | `pages/run_explorer.py` | Browse activities with pagination, click to view splits, maps, and elevation profiles; no LLM required |
 | **Track Management** | `pages/track_management.py` | Organize runs into named routes, view statistics, edit/delete tracks with safety confirmation |
@@ -312,16 +310,15 @@ Managed via the Config page.
 ### Download
 - Exports current `data.csv` as a browser download
 
-### Garmin Connect Sync
-- **Automatic sync**: Fetches activities and splits directly from Garmin Connect API
+### Garmin Personal API Sync
+- **Automatic sync**: Fetches activities and splits directly from Garmin Personal API
 - **Two sync modes**:
   - **Sync New Activities**: Fetches only new activities not already in your dataset + their splits
   - **Rebuild Database**: Completely replaces your dataset with fresh data from Garmin (activities + splits)
-- **Progress display**: Text-only status updates showing clear phase separation (Fetch activities → Import splits → Save data)
-- **Split data support**: Automatically fetches detailed lap/split data for each activity
-- **Smart split detection**: If split files don't exist, fetches splits for ALL activities on next sync
-- **Backup**: Automatic backup creation before rebuild operations
-- **Pagination**: Handles large datasets (1000+ activities) with proper pagination
+- **Progress display**: Visual progress bars in Streamlit, text-only status updates in CLI
+- **Split data support**: Automatically extracts detailed lap/split data from FIT files
+- **GPX support**: Automatically converts FIT to GPX for map display
+- **Pagination**: Handles large datasets (100+ activities per request, 100 requests/minute rate limit)
 - **European decimal handling**: Properly converts comma decimal separators to dot format
 - **Error handling**: Graceful error messages with debugging information
 - **Requirements**: `GARMIN_EMAIL` and `GARMIN_PASSWORD` must be set in `.env`
@@ -400,7 +397,7 @@ All LLM prompts are externalized into Markdown files for runtime editing.
 | **Log persistence** | Application logs persisted to `logs/app.log` via Docker volume mount; accessible from host filesystem |
 | **Run Explorer** | Browse activities with pagination, click to view splits, maps, and elevation profiles; includes data quality indicators for GPS tracks; no LLM required |
 | **Track Management** | Organize runs into named routes with statistics, edit names, delete tracks with cascading cleanup and safety confirmation |
-| **Garmin Connect Integration** | `src/garmin_client.py` handles authentication, pagination, split data fetching, and European decimal format conversion |
+
 | **Progress Display** | Text-only status updates with clear phase separation (X/Y format) and reset counters between operations |
 | **Split Data Organization** | All data files stored in `data_files/` subfolder; splits in separate files linked by `activity_id` |
 | **Raw Data Preservation** | Distances stored in meters in database; LLM converts to kilometres in answers |
@@ -444,7 +441,7 @@ All LLM prompts are externalized into Markdown files for runtime editing.
 ### v1.1 - Garmin Connect Integration & Formatting Improvements
 
 ### v1.1 - Garmin Connect Integration & Formatting Improvements
-- **Garmin Connect Sync**: Full integration with Garmin Connect API via `src/garmin_client.py`
+
 - **Two Sync Modes**: Import new activities (incremental) and Reload ALL activities (complete refresh)
 - **Progress Feedback**: Visual feedback for both sync operations with detailed status updates
 - **European Decimal Fix**: Proper handling of comma decimal separators ("14,2" → 14.2 km)

@@ -60,11 +60,11 @@ When you deploy a new image, **some data persists** while **other data is replac
 
 | Data Type | Location on VPS | Container Path | Persists Across Deployments? | Notes |
 |-----------|-----------------|----------------|-----------------------------|-------|
-| **Garmin tokens** | `~/apps/garmin-running-analysis/garmin_tokens/` | `/root/.garminconnect` | ✅ **Yes** | OAuth tokens for Garmin Connect API |
-| **Application logs** | `~/apps/garmin-running-analysis/logs/` | `/app/logs` | ✅ **Yes** | `app.log` with all application logs |
-| **GPX files** | `~/apps/garmin-running-analysis/data_files/gpx_files/` | `/app/data_files/gpx_files` | ✅ **Yes** | Downloaded GPX files for map display |
-| **Activity data** | `~/apps/garmin-running-analysis/data_files/` | `/app/data_files` | ✅ **Yes** | `data.parquet`, `splits.parquet`, `gpx_metadata.parquet` |
-| **Track data** | `~/apps/garmin-running-analysis/data_files/` | `/app/data_files` | ✅ **Yes** | `tracks.parquet`, `track_assignments.parquet` |
+| **Garmin tokens** | `~/apps/garmin-running-analysis/data/garmin_tokens/` | `/root/.garminconnect` | ❌ **No** | Personal API uses API key, not OAuth tokens |
+| **Application logs** | `~/apps/garmin-running-analysis/data/logs/` | `/app/data/logs` | ✅ **Yes** | `app.log` with all application logs |
+| **GPX files** | `~/apps/garmin-running-analysis/data/data_files/gpx_files/` | `/app/data/data_files/gpx_files` | ✅ **Yes** | Generated GPX files from FIT conversion |
+| **Activity data** | `~/apps/garmin-running-analysis/data/data_files/` | `/app/data/data_files` | ✅ **Yes** | `data.parquet`, `splits.parquet`, `gpx_metadata.parquet` |
+| **Track data** | `~/apps/garmin-running-analysis/data/data_files/` | `/app/data/data_files` | ✅ **Yes** | `tracks.parquet`, `track_assignments.parquet` |
 | **Environment file** | `~/apps/garmin-running-analysis/.env` | Loaded into container env | ✅ **Yes** | Configuration file (changes require container restart) |
 | **Application code** | N/A | In container | ❌ **No** | Updated from Docker image |
 | **Dependencies** | N/A | In container | ❌ **No** | Updated from Docker image |
@@ -88,7 +88,7 @@ The **Track Management** page (accessible from the sidebar) allows users to:
 - Delete tracks with safety confirmation (also removes all activity assignments)
 - View track maps with automatic zooming
 
-These features **do not require LLM** — they read directly from the parquet files using DuckDB, and download GPX files from Garmin Connect when requested.
+These features **do not require LLM** — they read directly from the parquet files using DuckDB, and use GPX files generated from FIT data.
 
 ---
 
@@ -157,17 +157,6 @@ Garmin OAuth tokens are persisted in `~/apps/garmin-running-analysis/garmin_toke
 `/root/.garminconnect/` in the container. This allows the app to maintain authentication across container restarts.
 
 **To get fresh tokens:**
-```bash
-cd /Users/oliver/Projects/garmin-running-analysis
-.venv/bin/python get_garmin_tokens.py --copy-to-vps ht2
-```
-
-This script:
-1. Authenticates with Garmin Connect using `GARMIN_EMAIL` and `GARMIN_PASSWORD` from `.env`
-2. Saves tokens to `./garmin_tokens/`
-3. Copies them to the VPS
-4. Restarts the container
-
 ### Viewing Application Logs
 
 Application logs are persisted to `~/apps/garmin-running-analysis/logs/app.log` on the VPS via a volume mount.
@@ -177,10 +166,10 @@ Application logs are persisted to `~/apps/garmin-running-analysis/logs/app.log` 
 ssh ht2 "cat ~/apps/garmin-running-analysis/logs/app.log"
 
 # Tail live logs
-ssh ht2 "tail -f ~/apps/garmin-running-analysis/logs/app.log"
+ssh ht2 "tail -f ~/apps/garmin-running-analysis/data/logs/app.log"
 
 # Clear logs
-ssh ht2 "echo '' > ~/apps/garmin-running-analysis/logs/app.log"
+ssh ht2 "echo '' > ~/apps/garmin-running-analysis/data/logs/app.log"
 ```
 
 You can also view logs through the Streamlit **Log Viewer** page.
@@ -198,4 +187,4 @@ Handled automatically by Traefik — no action needed.
   but a single authenticated user could still run up API costs with many questions.
 - **Garmin API rate limits**: Since March 2026, Garmin's SSO login endpoints are blocked at the Cloudflare level.
   Token persistence allows the app to continue working with existing tokens (valid for ~1 year).
-  To get new tokens, use `get_garmin_tokens.py` from a residential IP (not cloud/VPS).
+  To get new tokens, use `python -m src.get_garmin_tokens` from a residential IP (not cloud/VPS).

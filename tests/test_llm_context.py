@@ -98,40 +98,6 @@ class TestLLMContextInjection:
 class TestDistanceUnitHandling:
     """Test cases for distance unit handling."""
     
-    def test_garmin_api_distance_preserved(self):
-        """Test that Garmin API distances are preserved as-is (in meters)."""
-        from src.garmin_client import GarminPythonClient, ActivitySync
-        
-        with patch.dict('os.environ', {
-            'GARMIN_EMAIL': 'test@example.com',
-            'GARMIN_PASSWORD': 'test_password'
-        }):
-            client = GarminPythonClient()
-            client.garmin_client = Mock()
-            client.authenticated = True
-            client._authenticate = Mock(return_value=True)
-            
-            sync = ActivitySync(client)
-            
-            # Test activity with distance in meters (as Garmin API returns)
-            activity_meters = {
-                'activityId': '1',
-                'activityName': 'Test Run',
-                'activityType': {'name': 'Running'},
-                'startTimeLocal': '2023-01-01T10:00:00',
-                'duration': 3600,
-                'distance': 14200.0,  # 14.2 km in meters - should be preserved
-                'averageSpeed': 4.0,   # 4 m/s = 14.4 km/h
-                'averageHR': 145,
-                'maxHR': 160
-            }
-            
-            csv_row = sync._convert_activity_to_csv_row(activity_meters)
-            
-            # Distance should be preserved as-is (in meters)
-            # The LLM will handle conversion to km in presentation
-            assert csv_row['Distance'] == 14200.0, f"Expected 14200 meters preserved, got {csv_row['Distance']}"
-            
     def test_csv_upload_distance_preserved(self):
         """Test that CSV upload preserves distances as-is (in meters)."""
         # This tests that the raw data is preserved and LLM handles presentation

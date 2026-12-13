@@ -245,7 +245,7 @@ The tokens are stored in `~/apps/garmin-running-analysis/data/garmin_tokens/` on
 
 **To get fresh tokens (when authentication fails):**
 ```bash
-.venv/bin/python get_garmin_tokens.py --copy-to-vps ht2
+.venv/bin/python -m src.get_garmin_tokens --copy-to-vps ht2
 ```
 
 ### Log Persistence
@@ -282,7 +282,7 @@ garmin-running-analysis/
 │   ├── business_glossary_manager.py
 │   ├── ui_utils.py               # Shared UI helpers: password gate, prompt history, PDF export
 │   ├── query_assistant.py        # CLI entry point
-│   ├── garmin_sync.py            # CLI sync interface
+│   ├── garmin_sync.py            # CLI sync interface (Personal API)
 │   ├── garmin_personal_api_client.py  # Garmin Personal API wrapper
 │   └── data_sync.py              # Data sync logic (API → Parquet)
 ├── data/                         # All app data
@@ -316,7 +316,6 @@ garmin-running-analysis/
 │   ├── Dockerfile
 │   ├── docker-compose.yml       # Volume mounts for data/garmin_tokens/ and data/logs/
 │   └── deploy.sh
-├── get_garmin_tokens.py         # Get Garmin OAuth tokens and deploy to VPS
 └── documentation/
     ├── PROJECT.md                # Detailed project documentation
     ├── DEPLOYMENT.md             # Deployment guide
