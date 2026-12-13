@@ -286,8 +286,8 @@ class DataSync:
                                 else:
                                     time_str = None
                                 
-                                # Get elevation (meters)
-                                altitude = record.get('altitude')
+                                # Get elevation (meters) - try both enhanced_altitude and altitude
+                                altitude = record.get('enhanced_altitude') or record.get('altitude')
                                 
                                 # Get heart rate
                                 heart_rate = record.get('heart_rate')
