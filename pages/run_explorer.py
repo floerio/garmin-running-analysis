@@ -374,8 +374,8 @@ def parse_gpx_file(gpx_path: str):
         # Check if file exists
         if not os.path.exists(gpx_path):
             # Try to fix path if it points to old location
-            if "gpx_files/" in gpx_path and not gpx_path.startswith("data_files/"):
-                new_path = gpx_path.replace("gpx_files/", "data_files/gpx_files/")
+            if "gpx_files/" in gpx_path and not gpx_path.startswith("data/data_files/"):
+                new_path = gpx_path.replace("gpx_files/", "data/data_files/gpx_files/")
                 if os.path.exists(new_path):
                     gpx_path = new_path
                 else:
@@ -830,9 +830,8 @@ def main():
     st.caption("Browse your activities and view split details")
     
     # Load data
-    DATA_DIR = Path("data_files")
-    data_parquet = DATA_DIR / "data.parquet"
-    splits_parquet = DATA_DIR / "splits.parquet"
+    data_parquet = Path(DATA_DIR) / "data.parquet"
+    splits_parquet = Path(DATA_DIR) / "splits.parquet"
     
     try:
         conn = duckdb.connect()

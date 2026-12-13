@@ -795,9 +795,10 @@ def has_gpx_data(activity_id: int) -> bool:
     file_path = str(meta["file_path"])
     
     # Fix path if it points to old location
-    if "gpx_files/" in file_path and not file_path.startswith("data_files/"):
+    if "gpx_files/" in file_path and not file_path.startswith("data/data_files/"):
         old_path = file_path
-        new_path = f"data_files/{old_path}"
+        # Try new location first
+        new_path = f"data/{old_path}"
         if os.path.exists(new_path):
             # Update the file_path in the metadata
             metadata.loc[metadata["activity_id"] == activity_id, "file_path"] = new_path
@@ -823,9 +824,9 @@ def get_gpx_metadata_for_activity(activity_id: int) -> Optional[pd.Series]:
     
     # Fix file path if it points to old location
     meta = result.iloc[0]
-    if "gpx_files/" in str(meta["file_path"]) and not str(meta["file_path"]).startswith("data_files/"):
+    if "gpx_files/" in str(meta["file_path"]) and not str(meta["file_path"]).startswith("data/data_files/"):
         old_path = meta["file_path"]
-        new_path = f"data_files/{old_path}"
+        new_path = f"data/{old_path}"
         if os.path.exists(new_path):
             # Update the file_path in the metadata
             metadata.loc[metadata["activity_id"] == activity_id, "file_path"] = new_path
