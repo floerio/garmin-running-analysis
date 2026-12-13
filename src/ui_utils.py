@@ -11,7 +11,7 @@ import textwrap
 
 import streamlit as st
 
-PROMPT_HISTORY_FILE = "prompt_history.json"
+PROMPT_HISTORY_FILE = "data/prompts/prompt_history.json"
 
 
 # ── Prompt history ─────────────────────────────────────────────────────────

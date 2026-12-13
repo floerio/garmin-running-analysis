@@ -1,7 +1,5 @@
 /.env
 /.venv
-    
-/prompt_history.json
 
 # Python bytecode
 __pycache__/
@@ -16,6 +14,7 @@ data/data_files/
 
 # User overrides (gitignored)
 data/prompts/user/
+data/prompts/prompt_history.json
 data/queries/user/
 data/data_dictionary/user/
 data/business_glossary/user/
