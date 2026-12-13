@@ -68,7 +68,8 @@ def create_track_from_activity(activity_id: int, name: str = "Unnamed Track") ->
     
     # Get GPX metadata for the activity
     metadata = load_gpx_metadata()
-    activity_meta = metadata[metadata["activity_id"] == activity_id]
+    activity_id_str = str(activity_id)
+    activity_meta = metadata[metadata["activity_id"] == activity_id_str]
     
     if activity_meta.empty:
         st.error(f"No GPX metadata found for activity {activity_id}")

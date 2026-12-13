@@ -72,6 +72,7 @@ class DataSync:
         Transform Personal API activity to our standard format.
         
         Converts field names, units, and formats to match our existing schema.
+        Handles both formats: direct from get_activities() or from get_activity_detail() with summaryDTO.
         
         Args:
             activity: Raw activity dictionary from Personal API
@@ -79,7 +80,11 @@ class DataSync:
         Returns:
             Dictionary with standardized field names and units
         """
-        start_time_str = activity.get('startTimeLocal', '')
+        # Extract summaryDTO if present (from get_activity_detail)
+        summary = activity.get('summaryDTO', {})
+        
+        # Try to get startTimeLocal from summary first, then from top level
+        start_time_str = summary.get('startTimeLocal', activity.get('startTimeLocal', ''))
         if start_time_str:
             try:
                 start_time = datetime.fromisoformat(start_time_str.replace('Z', '+00:00'))
@@ -89,7 +94,7 @@ class DataSync:
             start_time = datetime.now()
 
         # Calculate pace from speed (m/s)
-        avg_speed = float(activity.get('averageSpeed', 0))
+        avg_speed = float(summary.get('averageSpeed', activity.get('averageSpeed', 0)))
         if avg_speed > 0:
             pace_sec_per_km = 1000 / avg_speed
             pace_min = int(pace_sec_per_km // 60)
@@ -99,14 +104,14 @@ class DataSync:
             avg_pace = "0:00"
 
         # Convert duration to HH:MM:SS
-        duration_sec = float(activity.get('duration', 0))
+        duration_sec = float(summary.get('duration', activity.get('duration', 0)))
         hours = int(duration_sec // 3600)
         minutes = int((duration_sec % 3600) // 60)
         seconds = int(duration_sec % 60)
         duration = f"{hours}:{minutes:02d}:{seconds:02d}"
 
         # Stride length: cm -> m (Personal API returns centimeters)
-        stride_length = float(activity.get('avgStrideLength', 0)) / 100
+        stride_length = float(summary.get('strideLength', activity.get('avgStrideLength', 0))) / 100
 
         # Handle activity type - can be dict or string
         activity_type_obj = activity.get('activityType', {})
@@ -119,26 +124,26 @@ class DataSync:
             "activity_id": str(activity.get('activityId', '')),
             "Activity Type": activity_type_name,
             "Date": start_time.strftime('%Y-%m-%d %H:%M:%S'),
-            "Title": str(activity.get('activityName', 'Unknown')),
-            "Distance": float(activity.get('distance', 0.0)),  # meters
+            "Title": str(activity.get('activityName', summary.get('activityName', 'Unknown'))),
+            "Distance": float(summary.get('distance', activity.get('distance', 0.0))),  # meters
             "Time": duration,
             "Moving Time": duration,
             "Elapsed Time": duration,
-            "Avg HR": int(activity.get('averageHR', 0)),
-            "Max HR": int(activity.get('maxHR', 0)),
+            "Avg HR": int(summary.get('averageHR', activity.get('averageHR', 0))),
+            "Max HR": int(summary.get('maxHR', activity.get('maxHR', 0))),
             "Avg Pace": avg_pace,
             "Avg Speed": avg_speed,  # m/s
-            "Calories": int(activity.get('calories', 0)),
-            "Steps": int(activity.get('steps', 0)),
-            "Total Ascent": int(activity.get('elevationGain', 0)),
-            "Total Descent": int(activity.get('elevationLoss', 0)),
-            "Avg Run Cadence": int(activity.get('averageRunCadence', 0)),
-            "Max Run Cadence": int(activity.get('maxRunCadence', 0)),
+            "Calories": int(summary.get('calories', activity.get('calories', 0))),
+            "Steps": int(summary.get('steps', activity.get('steps', 0))),
+            "Total Ascent": int(summary.get('elevationGain', activity.get('elevationGain', 0))),
+            "Total Descent": int(summary.get('elevationLoss', activity.get('elevationLoss', 0))),
+            "Avg Run Cadence": int(summary.get('averageRunCadence', activity.get('averageRunCadence', 0))),
+            "Max Run Cadence": int(summary.get('maxRunCadence', activity.get('maxRunCadence', 0))),
             "Avg Stride Length": float(stride_length),
-            "Min Elevation": int(activity.get('minElevation', 0)),
-            "Max Elevation": int(activity.get('maxElevation', 0)),
-            "Training Stress Score": float(activity.get('trainingStressScore', 0)),
-            "Body Battery Drain": int(activity.get('bodyBatteryDrain', 0)),
+            "Min Elevation": int(summary.get('minElevation', activity.get('minElevation', 0))),
+            "Max Elevation": int(summary.get('maxElevation', activity.get('maxElevation', 0))),
+            "Training Stress Score": float(activity.get('trainingStressScore', summary.get('trainingEffect', 0))),
+            "Body Battery Drain": int(summary.get('differenceBodyBattery', activity.get('differenceBodyBattery', 0))),
         }
 
     def _transform_split(self, split: Dict, activity_id: str) -> Dict:

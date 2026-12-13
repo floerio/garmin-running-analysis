@@ -1070,12 +1070,13 @@ class ActivitySync:
             
             # Remove existing entry if it exists
             if not metadata.empty:
-                metadata = metadata[metadata["activity_id"] != activity_id]
+                activity_id_str = str(activity_id)
+                metadata = metadata[metadata["activity_id"] != activity_id_str]
             
             # Add new entry
             import pandas as pd
             new_entry = pd.DataFrame([{
-                "activity_id": activity_id,
+                "activity_id": activity_id_str,
                 "file_path": gpx_path,
                 "min_lat": min_lat,
                 "max_lat": max_lat,

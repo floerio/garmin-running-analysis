@@ -13,6 +13,8 @@ from pathlib import Path
 from datetime import datetime
 import os
 import sys
+import matplotlib.pyplot as plt
+from matplotlib.ticker import FuncFormatter
 
 # Add src to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -72,7 +74,8 @@ def create_track_from_activity(activity_id: int, name: str = "Unnamed Track") ->
     
     # Get GPX metadata for the activity
     metadata = load_gpx_metadata()
-    activity_meta = metadata[metadata["activity_id"] == activity_id]
+    activity_id_str = str(activity_id)
+    activity_meta = metadata[metadata["activity_id"] == activity_id_str]
     
     if activity_meta.empty:
         # Don't use st.error here as this might be called from non-Streamlit context
@@ -148,7 +151,8 @@ def find_matching_track(activity_id: int) -> int:
     
     # Get GPX metadata for the activity
     metadata = load_gpx_metadata()
-    activity_meta = metadata[metadata["activity_id"] == activity_id]
+    activity_id_str = str(activity_id)
+    activity_meta = metadata[metadata["activity_id"] == activity_id_str]
     
     if activity_meta.empty:
         return None
@@ -594,8 +598,6 @@ def create_elevation_profile(points_with_elevation: list, title: str = "Elevatio
     Returns:
         matplotlib Figure object
     """
-    import matplotlib.pyplot as plt
-    from matplotlib.ticker import FuncFormatter
     
     if not points_with_elevation or len(points_with_elevation) < 2:
         return None

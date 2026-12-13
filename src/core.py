@@ -781,11 +781,16 @@ def save_gpx_metadata(metadata_df: pd.DataFrame) -> bool:
 def has_gpx_data(activity_id: int) -> bool:
     """Check if GPX data exists for an activity."""
     metadata = load_gpx_metadata()
-    if metadata.empty or activity_id not in metadata["activity_id"].values:
+    if metadata.empty:
+        return False
+    
+    # Convert activity_id to string for comparison (metadata stores as strings)
+    activity_id_str = str(activity_id)
+    if activity_id_str not in metadata["activity_id"].values:
         return False
     
     # Check if the file actually exists at the stored path
-    meta = metadata[metadata["activity_id"] == activity_id].iloc[0]
+    meta = metadata[metadata["activity_id"] == activity_id_str].iloc[0]
     file_path = str(meta["file_path"])
     
     # Fix path if it points to old location
@@ -808,7 +813,10 @@ def get_gpx_metadata_for_activity(activity_id: int) -> Optional[pd.Series]:
     metadata = load_gpx_metadata()
     if metadata.empty:
         return None
-    result = metadata[metadata["activity_id"] == activity_id]
+    
+    # Convert activity_id to string for comparison (metadata stores as strings)
+    activity_id_str = str(activity_id)
+    result = metadata[metadata["activity_id"] == activity_id_str]
     if result.empty:
         return None
     
@@ -831,13 +839,16 @@ def add_gpx_metadata(activity_id: int, file_path: str, min_lat: float, max_lat: 
     """Add or update GPX metadata for an activity."""
     metadata = load_gpx_metadata()
     
+    # Convert activity_id to string for comparison (metadata stores as strings)
+    activity_id_str = str(activity_id)
+    
     # Remove existing entry if it exists
     if not metadata.empty:
-        metadata = metadata[metadata["activity_id"] != activity_id]
+        metadata = metadata[metadata["activity_id"] != activity_id_str]
     
     # Add new entry
     new_entry = pd.DataFrame([{
-        "activity_id": activity_id,
+        "activity_id": activity_id_str,
         "file_path": file_path,
         "min_lat": min_lat,
         "max_lat": max_lat,
