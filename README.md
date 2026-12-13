@@ -26,7 +26,7 @@ A personal AI-powered data assistant for Garmin running data. Ask questions in p
 - 🔄 **Full data reload** — completely refresh your dataset from Garmin Personal API with `--rebuild` flag
 - 🔄 **Limited sync** — sync only N most recent activities with `--limit N` flag for testing
 - 📤 **Data download** — download current dataset as Parquet
-- 📁 **Data folder organization** — all data files stored in `data_files/` subfolder for cleaner structure
+- 📁 **Data folder organization** — all data files stored in `data/` folder for cleaner structure
 - 📊 **Split data support** — full support for Garmin split/lap data with `splits.parquet`
 - 📊 **SQL uses splits** — questions like "analyse my last run" now automatically use split data for detailed analysis
 - 🔎 **SQL Browser splits support** — can now query the splits table directly
@@ -135,10 +135,10 @@ The app uses Garmin's **official Personal API**. Here's how the data flows:
 ### Output Files
 | File | Purpose | Format |
 |------|---------|--------|
-| `data_files/data.parquet` | Activities data (date, distance, time, HR, etc.) | Table |
-| `data_files/splits.parquet` | Split/lap data (split times, pace, HR per km/mile) | Table |
-| `data_files/gpx_files/*.gpx` | GPS track data for map display | GPS Exchange Format |
-| `data_files/gpx_metadata.parquet` | Quick lookup of GPX file properties | Table |
+| `data/data_files/data.parquet` | Activities data (date, distance, time, HR, etc.) | Table |
+| `data/data_files/splits.parquet` | Split/lap data (split times, pace, HR per km/mile) | Table |
+| `data/data_files/gpx_files/*.gpx` | GPS track data for map display | GPS Exchange Format |
+| `data/data_files/gpx_metadata.parquet` | Quick lookup of GPX file properties | Table |
 
 ### Key Features
 - **Direct API integration** – Data flows directly from Garmin Personal API to Parquet
@@ -223,7 +223,7 @@ Any OpenAI-compatible provider works.
 - **Download**: Export your current dataset as Parquet from the Config page.
 
 ### Prompt System
-All LLM prompts are stored as Markdown files in `prompts/` and can be edited at runtime via the Config page. User overrides are saved to `prompts/user/` (gitignored); originals are never modified.
+All LLM prompts are stored as Markdown files in `data/prompts/` and can be edited at runtime via the Config page. User overrides are saved to `data/prompts/user/` (gitignored); originals are never modified.
 
 ### Visual style
 All UI icons use Streamlit's `:material/icon_name:` syntax (Google Material Symbols) — no emoji in the interface. The Streamlit running indicator is hidden for a cleaner look.
@@ -241,7 +241,7 @@ The app is containerized and deployed to a Hetzner VPS via GitLab Container Regi
 ### Token Persistence
 
 Garmin OAuth tokens are persisted across container restarts via a Docker volume mount.
-The tokens are stored in `~/apps/garmin-running-analysis/garmin_tokens/` on the VPS.
+The tokens are stored in `~/apps/garmin-running-analysis/data/garmin_tokens/` on the VPS.
 
 **To get fresh tokens (when authentication fails):**
 ```bash
@@ -250,11 +250,11 @@ The tokens are stored in `~/apps/garmin-running-analysis/garmin_tokens/` on the 
 
 ### Log Persistence
 
-Application logs are persisted to `~/apps/garmin-running-analysis/logs/app.log` on the VPS
+Application logs are persisted to `~/apps/garmin-running-analysis/data/logs/app.log` on the VPS
 via a Docker volume mount. View logs with:
 ```bash
-cat ~/apps/garmin-running-analysis/logs/app.log
-tail -f ~/apps/garmin-running-analysis/logs/app.log
+cat ~/apps/garmin-running-analysis/data/logs/app.log
+tail -f ~/apps/garmin-running-analysis/data/logs/app.log
 ```
 
 See [documentation/DEPLOYMENT.md](documentation/DEPLOYMENT.md) for the full setup guide.
@@ -285,34 +285,36 @@ garmin-running-analysis/
 │   ├── garmin_sync.py            # CLI sync interface
 │   ├── garmin_personal_api_client.py  # Garmin Personal API wrapper
 │   └── data_sync.py              # Data sync logic (API → Parquet)
-├── prompts/                      # AI prompt files (Markdown, {placeholder} syntax)
-│   ├── sql_guidelines.md
-│   ├── generate_sql.md
-│   ├── fix_sql.md
-│   ├── generate_chart_code.md
-│   ├── fix_chart_code.md
-│   ├── formulate_answer.md
-│   ├── suggest_followups.md
-│   ├── chat_intent.md
-│   ├── chat_followup.md
-│   ├── chat_general.md
-│   └── user/                     # User overrides (gitignored)
-├── queries/
-│   ├── default_queries/          # query_1.md … query_5.md
-│   └── user/                     # User overrides (gitignored)
-├── data_dictionary/
-│   └── default.md
-├── business_glossary/
-│   └── default.md
-├── data_files/                   # Data subfolder for cleaner structure
-│   ├── data.parquet              # Activities data from Garmin Personal API
-│   ├── splits.parquet            # Split/lap data from Garmin Personal API
-│   ├── gpx_files/                # GPX track files (converted from FIT)
-│   └── gpx_metadata.parquet     # GPX file metadata
+├── data/                         # All app data
+│   ├── data_files/               # Data subfolder for cleaner structure
+│   │   ├── data.parquet          # Activities data from Garmin Personal API
+│   │   ├── splits.parquet        # Split/lap data from Garmin Personal API
+│   │   ├── gpx_files/            # GPX track files (converted from FIT)
+│   │   └── gpx_metadata.parquet # GPX file metadata
+│   ├── prompts/                  # AI prompt files (Markdown, {placeholder} syntax)
+│   │   ├── sql_guidelines.md
+│   │   ├── generate_sql.md
+│   │   ├── fix_sql.md
+│   │   ├── generate_chart_code.md
+│   │   ├── fix_chart_code.md
+│   │   ├── formulate_answer.md
+│   │   ├── suggest_followups.md
+│   │   ├── chat_intent.md
+│   │   ├── chat_followup.md
+│   │   ├── chat_general.md
+│   │   └── user/                 # User overrides (gitignored)
+│   ├── queries/
+│   │   ├── default_queries/      # query_1.md … query_5.md
+│   │   └── user/                 # User overrides (gitignored)
+│   ├── data_dictionary/
+│   │   └── default.md
+│   ├── business_glossary/
+│   │   └── default.md
+│   └── garmin_tokens/            # Garmin OAuth tokens
 ├── requirements.txt
 ├── deployment_docker/
 │   ├── Dockerfile
-│   ├── docker-compose.yml       # Volume mounts for garmin_tokens/ and logs/
+│   ├── docker-compose.yml       # Volume mounts for data/garmin_tokens/ and data/logs/
 │   └── deploy.sh
 ├── get_garmin_tokens.py         # Get Garmin OAuth tokens and deploy to VPS
 └── documentation/

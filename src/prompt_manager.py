@@ -17,7 +17,7 @@ render(name, prompts, **kwargs) -> str     substitute placeholders and return fi
 import os
 import re
 
-PROMPTS_DIR = "prompts"
+PROMPTS_DIR = "data/prompts"
 USER_DIR = os.path.join(PROMPTS_DIR, "user")
 
 # List all prompt names in order; shared blocks must come first

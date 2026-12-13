@@ -20,7 +20,7 @@ original_text()     → str    Always returns the original (unmodified) text
 import os
 import re
 
-GLOSSARY_DIR = "business_glossary"
+GLOSSARY_DIR = "data/business_glossary"
 DEFAULT_FILE = os.path.join(GLOSSARY_DIR, "default.md")
 USER_FILE = os.path.join(GLOSSARY_DIR, "user", "default.md")
 

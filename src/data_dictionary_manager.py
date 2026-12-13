@@ -19,7 +19,7 @@ original_text()     → str    Always returns the original (unmodified) text
 import os
 import re
 
-DATA_DICT_DIR = "data_dictionary"
+DATA_DICT_DIR = "data/data_dictionary"
 DEFAULT_FILE = os.path.join(DATA_DICT_DIR, "default.md")
 USER_FILE = os.path.join(DATA_DICT_DIR, "user", "default.md")
 

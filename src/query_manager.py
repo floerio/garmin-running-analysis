@@ -15,7 +15,7 @@ original_text(name)    → str              always returns the original (unmodif
 
 import os
 
-QUERIES_DIR = "queries"
+QUERIES_DIR = "data/queries"
 DEFAULT_QUERIES_DIR = os.path.join(QUERIES_DIR, "default_queries")
 USER_DIR = os.path.join(QUERIES_DIR, "user")
 

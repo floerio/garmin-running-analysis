@@ -522,11 +522,11 @@ class ActivitySync:
     
     def __init__(self, garmin_client: GarminPythonClient):
         self.client = garmin_client
-        self.data_dir = "data_files"
+        self.data_dir = "data/data_files"
         self.csv_file = f"{self.data_dir}/data.csv"
         self.splits_file = f"{self.data_dir}/splits.csv"
         self.backup_file = f"backups/data_backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
-        self.gpx_dir = "data_files/gpx_files"
+        self.gpx_dir = "data/data_files/gpx_files"
         self.gpx_metadata_file = f"{self.data_dir}/gpx_metadata.parquet"
     
     def _create_activity_hash(self, activity: Dict[str, Any]) -> str:
@@ -784,7 +784,7 @@ class ActivitySync:
             
             # If rebuild, delete existing files
             if rebuild:
-                for file_path in [self.csv_file, self.splits_file, "data_files/data.parquet", "data_files/splits.parquet"]:
+                for file_path in [self.csv_file, self.splits_file, "data/data_files/data.parquet", "data/data_files/splits.parquet"]:
                     if os.path.exists(file_path):
                         os.remove(file_path)
                         logger.info(f"Deleted {file_path} for rebuild")
@@ -811,7 +811,7 @@ class ActivitySync:
             # Check if split files exist - if not, we need to fetch splits for all activities
             splits_exist = (
                 os.path.exists(self.splits_file) or 
-                os.path.exists("data_files/splits.parquet")
+                os.path.exists("data/data_files/splits.parquet")
             )
             
             # Filter out existing activities for incremental sync

@@ -57,7 +57,7 @@ class DataSync:
 
     def __init__(self):
         """Initialize DataSync with default paths."""
-        self.data_dir = "data_files"
+        self.data_dir = "data/data_files"
         self.parquet_file = f"{self.data_dir}/data.parquet"
         self.splits_parquet_file = f"{self.data_dir}/splits.parquet"
         self.gpx_dir = f"{self.data_dir}/gpx_files"

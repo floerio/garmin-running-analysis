@@ -18,7 +18,7 @@ Usage:
     # Method 4: Auto-copy to VPS after getting tokens
     python get_garmin_tokens.py --copy-to-vps ht2
 
-The tokens will be saved to ./garmin_tokens/ and optionally copied to your VPS.
+The tokens will be saved to ./data/garmin_tokens/ and optionally copied to your VPS.
 """
 
 import os
@@ -58,10 +58,10 @@ def copy_to_vps(vps_host: str, local_dir: Path):
     print(f"\n📤 Copying tokens to VPS: {vps_host}...")
     
     # Remote directory that maps to /root/.garminconnect in container
-    remote_dir = "~/apps/garmin-running-analysis/garmin_tokens"
+    remote_dir = "~/apps/garmin-running-analysis/data/garmin_tokens"
     
     # Copy the entire directory to the remote location
-    # The volume mount is: ./garmin_tokens:/root/.garminconnect
+    # The volume mount is: ./data/garmin_tokens:/root/.garminconnect
     try:
         subprocess.run(
             ["scp", "-r", str(local_dir), f"{vps_host}:{remote_dir}"],
@@ -100,8 +100,8 @@ def main():
     parser.add_argument("--password", help="Garmin Connect password")
     parser.add_argument(
         "--output-dir", 
-        default="./garmin_tokens",
-        help="Directory to save tokens (default: ./garmin_tokens)"
+        default="./data/garmin_tokens",
+        help="Directory to save tokens (default: ./data/garmin_tokens)"
     )
     parser.add_argument(
         "--copy-to-vps", 

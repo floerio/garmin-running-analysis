@@ -28,11 +28,12 @@ from . import prompt_manager
 import os
 import sys
 import warnings
-os.makedirs("logs", exist_ok=True)
+LOG_DIR = "data/logs"
+os.makedirs(LOG_DIR, exist_ok=True)
 
 # Configure logging to file
 logging.basicConfig(
-    filename="logs/app.log",
+    filename=f"{LOG_DIR}/app.log",
     level=logging.WARNING,
     format="%(asctime)s [%(levelname)s] %(message)s",
     datefmt="%Y-%m-%d %H:%M:%S",
@@ -61,7 +62,7 @@ client = OpenAI(
     base_url=os.getenv("OPENAI_BASE_URL"),
 )
 
-DATA_DIR = "data_files"
+DATA_DIR = "data/data_files"
 PARQUET_FILE = f"{DATA_DIR}/data.parquet"
 SPLITS_PARQUET_FILE = f"{DATA_DIR}/splits.parquet"
 GPX_DIR = f"{DATA_DIR}/gpx_files"

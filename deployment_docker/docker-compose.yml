@@ -6,10 +6,10 @@ services:
     env_file:
       - .env
     volumes:
-      - ./garmin_tokens:/root/.garminconnect
-      - ./logs:/app/logs
-      - ./data_files/gpx_files:/app/data_files/gpx_files
-      - ./data_files:/app/data_files
+      - ./data/garmin_tokens:/root/.garminconnect
+      - ./data/logs:/app/data/logs
+      - ./data/data_files/gpx_files:/app/data/data_files/gpx_files
+      - ./data/data_files:/app/data/data_files
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=proxy"
