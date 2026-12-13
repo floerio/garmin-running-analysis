@@ -4,7 +4,7 @@
 
 set -euo pipefail
 
-IMAGE="ghcr.io/ofl/garmin-running-analysis:latest"
+IMAGE="ghcr.io/floerio/garmin-running-analysis:latest"
 VPS="ht2"
 APP_DIR="~/apps/garmin-running-analysis"
 

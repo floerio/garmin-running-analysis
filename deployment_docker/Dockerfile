@@ -13,10 +13,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY src/ ./src/
 COPY app.py ./
 COPY pages/ ./pages/
-COPY prompts/ ./data/prompts/
-COPY queries/ ./data/queries/
-COPY data_dictionary/ ./data/data_dictionary/
-COPY business_glossary/ ./data/business_glossary/
 COPY data/ ./data/
 # Create directories for data and GPX files
 RUN mkdir -p data/data_files/gpx_files data/logs data/garmin_tokens
