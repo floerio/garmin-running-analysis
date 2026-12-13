@@ -1,3 +1,8 @@
+---
+name: always-read-docs
+description: "[REQUIRED] Always load at the start of every session. Ensures the AI assistant reads key documentation files (README.md, PROJECT.md, DEPLOYMENT.md, .env_example) at the start of every session to maintain consistent knowledge across machines and sessions."
+---
+
 # Always Read Documentation Skill
 
 ## Purpose

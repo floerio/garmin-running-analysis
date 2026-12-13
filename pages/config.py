@@ -184,6 +184,17 @@ with col_sync:
             status_text.empty()
 
 with col_rebuild:
+    # Add number input for limiting activities during rebuild (for testing)
+    st.session_state.setdefault("rebuild_limit", 0)
+    rebuild_limit = st.number_input(
+        "Activities to import (0 = All)",
+        min_value=0,
+        value=st.session_state.rebuild_limit,
+        key="rebuild_limit_input",
+        label_visibility="collapsed"
+    )
+    st.session_state.rebuild_limit = rebuild_limit
+    
     if st.button(":material/refresh: Rebuild Database", width="stretch"):
         # Create progress bar and status text
         progress_bar = st.progress(0)
@@ -198,10 +209,15 @@ with col_rebuild:
         try:
             from src.data_sync import DataSync
             sync = DataSync()
+            
+            # Use limit if specified (0 means all)
+            limit = rebuild_limit if rebuild_limit > 0 else None
+            
             success = sync.sync(
                 progress_callback=update_progress,
                 rebuild=True,
-                sync_gpx=True
+                sync_gpx=True,
+                limit=limit
             )
             sync.close()
             

@@ -374,8 +374,9 @@ def parse_gpx_file(gpx_path: str):
         # Check if file exists
         if not os.path.exists(gpx_path):
             # Try to fix path if it points to old location
-            if "gpx_files/" in gpx_path and not gpx_path.startswith("data/data_files/"):
-                new_path = gpx_path.replace("gpx_files/", "data/data_files/gpx_files/")
+            if "gpx_files/" in gpx_path and not gpx_path.startswith(f"{DATA_DIR}/") and not gpx_path.startswith("data/data_files/"):
+                # Replace the gpx_files/ part with the full path under DATA_DIR
+                new_path = gpx_path.replace("gpx_files/", f"{DATA_DIR}/gpx_files/")
                 if os.path.exists(new_path):
                     gpx_path = new_path
                 else:

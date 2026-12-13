@@ -57,7 +57,8 @@ class DataSync:
 
     def __init__(self):
         """Initialize DataSync with default paths."""
-        self.data_dir = "data/data_files"
+        import os
+        self.data_dir = os.getenv("DATA_DIR", "data/data_files")
         self.parquet_file = f"{self.data_dir}/data.parquet"
         self.splits_parquet_file = f"{self.data_dir}/splits.parquet"
         self.gpx_dir = f"{self.data_dir}/gpx_files"
@@ -663,23 +664,43 @@ class DataSync:
             True if sync succeeded, False otherwise
         """
         try:
+            # Define total steps for progress reporting
+            # Steps: 1=delete, 2=fetch, 3=determine, 4=process, 5=save, 6=gpx_download, 7=ensure_metadata
+            total_steps = 7
+            if rebuild:
+                total_steps = 8  # Include delete step
+            if not sync_gpx:
+                total_steps -= 1  # Skip ensure_metadata step
+            
+            current_step = 0
+            
             # Ensure directories exist
             os.makedirs(self.data_dir, exist_ok=True)
             os.makedirs(self.gpx_dir, exist_ok=True)
 
-            # Delete existing files if rebuilding
+            # Step 1: Delete existing files if rebuilding
             if rebuild:
+                current_step += 1
                 for f in [self.parquet_file, self.splits_parquet_file, self.gpx_metadata_file]:
                     if os.path.exists(f):
                         os.remove(f)
                         logger.info(f"Deleted {f} for rebuild")
                 
+                # Also delete all GPX and ZIP files for a clean rebuild
+                if os.path.exists(self.gpx_dir):
+                    for filename in os.listdir(self.gpx_dir):
+                        if filename.endswith('.gpx') or filename.endswith('.zip'):
+                            file_path = os.path.join(self.gpx_dir, filename)
+                            os.remove(file_path)
+                            logger.info(f"Deleted {file_path} for rebuild")
+                
                 if progress_callback:
-                    progress_callback(10, 100, "Deleted existing data files")
+                    progress_callback(1, 1, f"Step {current_step}/{total_steps}: Deleted all existing data for clean rebuild")
 
-            # Step 1: Fetch all activities
+            # Step 2: Fetch all activities
+            current_step += 1
             if progress_callback:
-                progress_callback(20, 100, "Fetching activities from Garmin Personal API...")
+                progress_callback(1, 1, f"Step {current_step}/{total_steps}: Fetching activities from Garmin Personal API...")
 
             # Use the provided limit, or default to 10000 (max)
             fetch_limit = limit if limit is not None else 10000
@@ -687,9 +708,10 @@ class DataSync:
             total_activities = len(garmin_activities)
 
             if progress_callback:
-                progress_callback(40, 100, f"Fetched {total_activities} activities")
+                progress_callback(total_activities, total_activities, f"Step {current_step}/{total_steps}: Fetched {total_activities}/{total_activities} activities")
 
-            # Step 2: Determine which activities to process
+            # Step 3: Determine which activities to process
+            current_step += 1
             if rebuild:
                 activities_to_process = garmin_activities
             else:
@@ -697,15 +719,17 @@ class DataSync:
 
             if not activities_to_process:
                 if progress_callback:
-                    progress_callback(100, 100, "No new activities to sync")
+                    progress_callback(1, 1, f"Step {current_step}/{total_steps}: No new activities to sync")
                 return True
 
             if progress_callback:
-                progress_callback(50, 100, f"Processing {len(activities_to_process)} activities")
+                progress_callback(1, 1, f"Step {current_step}/{total_steps}: Found {len(activities_to_process)} activities to process")
 
-            # Step 3: Process each activity
+            # Step 4: Process each activity
+            current_step += 1
             activity_rows = []
             split_rows = []
+            total_to_process = len(activities_to_process)
 
             for i, activity in enumerate(activities_to_process):
                 activity_id = activity.get('activityId')
@@ -756,14 +780,17 @@ class DataSync:
                     logger.error(traceback.format_exc())
                     continue
                 
-                # Update progress
+                # Update progress for activity processing
                 if progress_callback and (i + 1) % 5 == 0:
-                    progress = 50 + int((i + 1) / len(activities_to_process) * 30)
-                    progress_callback(progress, 100, f"Processing activities: {i + 1}/{len(activities_to_process)}")
+                    progress_callback(i + 1, total_to_process, f"Step {current_step}/{total_steps}: Processing activities: {i + 1}/{total_to_process}")
                 
                 # Rate limiting delay
                 if i < len(activities_to_process) - 1 and gpx_delay > 0:
                     time.sleep(gpx_delay)
+            
+            # Complete activity processing step
+            if progress_callback:
+                progress_callback(total_to_process, total_to_process, f"Step {current_step}/{total_steps}: Processing activities: {total_to_process}/{total_to_process}")
 
             # Step 4: Create DataFrames
             new_activities_df = pd.DataFrame(activity_rows)
@@ -798,7 +825,8 @@ class DataSync:
                 combined_activities = new_activities_df
                 combined_splits = new_splits_df
 
-            # Step 6: Save to Parquet (PRIMARY STORAGE)
+            # Step 5: Save to Parquet (PRIMARY STORAGE)
+            current_step += 1
             combined_activities.to_parquet(self.parquet_file, index=False)
             logger.info(f"Saved {len(combined_activities)} activities to {self.parquet_file}")
 
@@ -807,20 +835,25 @@ class DataSync:
                 logger.info(f"Saved {len(combined_splits)} splits to {self.splits_parquet_file}")
 
             if progress_callback:
-                progress_callback(80, 100, f"Saved {len(combined_activities)} activities, {len(combined_splits)} splits")
+                progress_callback(1, 1, f"Step {current_step}/{total_steps}: Saved {len(combined_activities)} activities, {len(combined_splits)} splits")
 
-            # Step 7: Download GPX files if needed
+            # Step 6: Download GPX files if needed
             # Splits are already extracted in the main loop above
+            current_step += 1
             activities_to_download = set()
+            activities_with_gpx = 0
             if sync_gpx:
                 for activity in activities_to_process:
                     activity_id = activity.get('activityId')
                     if activity_id and not os.path.exists(f"{self.gpx_dir}/{activity_id}.gpx"):
                         activities_to_download.add(activity_id)
+                    elif activity_id and os.path.exists(f"{self.gpx_dir}/{activity_id}.gpx"):
+                        activities_with_gpx += 1
             
             if activities_to_download:
+                total_gpx = len(activities_to_download)
                 if progress_callback:
-                    progress_callback(85, 100, "Downloading ZIP files and extracting splits/GPX...")
+                    progress_callback(1, total_gpx, f"Step {current_step}/{total_steps}: Downloading ZIP files for {total_gpx} activities ({activities_with_gpx} already have GPX)")
 
                 for i, activity_id in enumerate(activities_to_download):
                     gpx_path = f"{self.gpx_dir}/{activity_id}.gpx"
@@ -871,14 +904,34 @@ class DataSync:
                             logger.error(f"Failed to process ZIP for {activity_id}: {e}")
                             import traceback
                             logger.error(traceback.format_exc())
-                            
+                    
                     # Update progress
                     if progress_callback and (i + 1) % 5 == 0:
-                        progress = 85 + int((i + 1) / len(activities_to_download) * 15)
-                        progress_callback(progress, 100, f"Downloading ZIPs: {i + 1}/{len(activities_to_download)}")
+                        progress_callback(i + 1, total_gpx, f"Step {current_step}/{total_steps}: Downloading GPX: {i + 1}/{total_gpx}")
+                
+                # Complete GPX download step
+                if progress_callback:
+                    progress_callback(total_gpx, total_gpx, f"Step {current_step}/{total_steps}: Downloaded GPX for {total_gpx}/{total_gpx} activities")
+            else:
+                # No GPX files to download
+                if progress_callback:
+                    if activities_with_gpx > 0:
+                        progress_callback(1, 1, f"Step {current_step}/{total_steps}: All {activities_with_gpx} activities already have GPX files")
+                    else:
+                        progress_callback(1, 1, f"Step {current_step}/{total_steps}: No activities to process for GPX")
 
+            # Step 7/8: Ensure all GPX files have metadata entries
+            # This handles cases where GPX files exist but metadata is missing
+            if sync_gpx:
+                current_step += 1
+                if progress_callback:
+                    progress_callback(1, 1, f"Step {current_step}/{total_steps}: Ensuring all GPX files have metadata")
+                self._ensure_all_gpx_have_metadata()
+
+            # Final completion step
+            current_step += 1
             if progress_callback:
-                progress_callback(100, 100, "Sync completed successfully")
+                progress_callback(1, 1, f"Step {current_step}/{total_steps}: Sync completed successfully")
 
             logger.info(f"Sync completed: {len(combined_activities)} activities, {len(combined_splits)} splits")
             return True
@@ -888,6 +941,80 @@ class DataSync:
             import traceback
             logger.error(traceback.format_exc())
             return False
+
+    def _ensure_all_gpx_have_metadata(self):
+        """
+        Scan the GPX directory and ensure all GPX files have metadata entries.
+        This handles cases where GPX files exist but metadata is missing (e.g., from previous syncs).
+        """
+        import os
+        import xml.etree.ElementTree as ET
+        
+        if not os.path.exists(self.gpx_dir):
+            return
+        
+        # Load existing metadata
+        if os.path.exists(self.gpx_metadata_file):
+            metadata_df = pd.read_parquet(self.gpx_metadata_file)
+        else:
+            metadata_df = pd.DataFrame(columns=[
+                "activity_id", "file_path", "min_lat", "max_lat",
+                "min_lon", "max_lon", "num_points", "file_size", "downloaded_at"
+            ])
+        
+        existing_ids = set(metadata_df["activity_id"].astype(str)) if not metadata_df.empty else set()
+        
+        # Scan all GPX files
+        for filename in os.listdir(self.gpx_dir):
+            if filename.endswith('.gpx'):
+                activity_id = filename.replace('.gpx', '')
+                if activity_id not in existing_ids:
+                    gpx_path = os.path.join(self.gpx_dir, filename)
+                    try:
+                        tree = ET.parse(gpx_path)
+                        root = tree.getroot()
+                        ns = {'gpx': 'http://www.topografix.com/GPX/1/1'}
+                        
+                        min_lat = min_lon = float('inf')
+                        max_lat = max_lon = float('-inf')
+                        num_points = 0
+                        
+                        for trkpt in root.findall('.//gpx:trkpt', ns):
+                            lat = float(trkpt.get('lat'))
+                            lon = float(trkpt.get('lon'))
+                            min_lat = min(min_lat, lat)
+                            max_lat = max(max_lat, lat)
+                            min_lon = min(min_lon, lon)
+                            max_lon = max(max_lon, lon)
+                            num_points += 1
+                        
+                        if num_points > 0:
+                            file_size = os.path.getsize(gpx_path)
+                            
+                            new_entry = pd.DataFrame([{
+                                "activity_id": activity_id,
+                                "file_path": gpx_path,
+                                "min_lat": min_lat,
+                                "max_lat": max_lat,
+                                "min_lon": min_lon,
+                                "max_lon": max_lon,
+                                "num_points": num_points,
+                                "file_size": file_size,
+                                "downloaded_at": pd.Timestamp.now()
+                            }])
+                            
+                            metadata_df = pd.concat([metadata_df, new_entry], ignore_index=True)
+                            logger.info(f"Added missing metadata for activity {activity_id}")
+                        else:
+                            logger.warning(f"GPX file {filename} has no track points")
+                            
+                    except Exception as e:
+                        logger.error(f"Failed to parse GPX file {filename} for metadata: {e}")
+        
+        # Save updated metadata
+        if not metadata_df.empty:
+            metadata_df.to_parquet(self.gpx_metadata_file, index=False)
+            logger.info(f"Saved metadata for {len(metadata_df)} GPX files")
 
     def close(self):
         """Clean up API client resources."""
