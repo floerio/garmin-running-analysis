@@ -4,7 +4,7 @@ Simple test script to verify data loading works without starting Streamlit.
 Run this after sync to verify the data is in the correct location.
 
 Usage:
-    python test_data_loading.py
+    python tests/test_data_loading.py
 """
 
 import sys

@@ -4,11 +4,11 @@ Test runner script for Garmin Running Analysis.
 
 This script provides a convenient way to run tests with different options.
 Usage:
-    python run_tests.py              # Run all tests
-    python run_tests.py -v           # Run all tests with verbose output
-    python run_tests.py --cov        # Run tests with coverage
-    python run_tests.py --focus garmin  # Run only garmin-related tests
-    python run_tests.py --help       # Show help
+    python tests/run_tests.py              # Run all tests
+    python tests/run_tests.py -v           # Run all tests with verbose output
+    python tests/run_tests.py --cov        # Run tests with coverage
+    python tests/run_tests.py --focus garmin  # Run only garmin-related tests
+    python tests/run_tests.py --help       # Show help
 """
 
 import argparse
@@ -58,11 +58,11 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  python run_tests.py                    # Run all tests
-  python run_tests.py -v                 # Run with verbose output
-  python run_tests.py --cov             # Run with coverage
-  python run_tests.py --focus garmin    # Run only garmin tests
-  python run_tests.py -v --cov          # Run with verbose + coverage
+  python tests/run_tests.py                    # Run all tests
+  python tests/run_tests.py -v                 # Run with verbose output
+  python tests/run_tests.py --cov             # Run with coverage
+  python tests/run_tests.py --focus garmin    # Run only garmin tests
+  python tests/run_tests.py -v --cov          # Run with verbose + coverage
         """
     )
     

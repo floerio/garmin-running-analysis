@@ -17,10 +17,8 @@ garmin-running-analysis/
 ├── .env                          # API credentials and config (not committed)
 ├── .venv                         # Python virtual environment
 ├── requirements.txt              # Python dependencies
-├── requirements-test.txt         # Test dependencies (pytest, pytest-mock)
 ├── app.py                        # Thin orchestrator: auth, startup cache, st.navigation()
-├── run_tests.py                  # Test runner script for development
-├── data_files/                   # Data subfolder containing all data files
+├── data/                   # Data subfolder containing all data files
 │   ├── data.csv                  # Source data (Garmin running activities export)
 │   ├── data.parquet              # Auto-generated from data.csv (faster queries)
 │   ├── splits.csv                # Split/lap data for each activity
@@ -233,17 +231,17 @@ python -m src.query_assistant "show my total distance per month"
 ### Running Tests
 ```bash
 # Run all tests
-python run_tests.py
+python tests/run_tests.py
 
 # Run with verbose output
-python run_tests.py -v
+python tests/run_tests.py -v
 
 # Run with coverage analysis
-python run_tests.py --cov
+python tests/run_tests.py --cov
 
 # Focus on specific tests
-python run_tests.py --focus garmin
-python run_tests.py --focus sync
+python tests/run_tests.py --focus garmin
+python tests/run_tests.py --focus sync
 ```
 
 ---

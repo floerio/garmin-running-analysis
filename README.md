@@ -110,9 +110,9 @@ python -m src.query_assistant "show my total distance per month"
 
 Run tests:
 ```bash
-python run_tests.py              # Run all tests
-python run_tests.py -v           # Run with verbose output
-python run_tests.py --cov       # Run with coverage analysis
+python tests/run_tests.py              # Run all tests
+python tests/run_tests.py -v           # Run with verbose output
+python tests/run_tests.py --cov       # Run with coverage analysis
 ```
 
 ---
